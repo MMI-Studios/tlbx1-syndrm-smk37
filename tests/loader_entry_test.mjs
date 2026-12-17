@@ -17,7 +17,7 @@ assert.equal(sends.length,2);assert.equal(closed,2);
 console.log('PASS explicit selected-port entry, confirmation, wrong-port rejection, loader identity gate and no-reply failure');
 
 // Default route: automatic output choice, already-running updater, ambiguity and absence.
-import {startDeviceUpdater} from '../web/loader-entry.js';
+import {startDeviceUpdater,sameLoader} from '../web/loader-entry.js';
 {
  const mk=(name,state='connected')=>({id:name,name,state,async open(){},async close(){},sent:[],send(x){this.sent.push(x);}});
  let waits=[];
@@ -40,7 +40,33 @@ import {startDeviceUpdater} from '../web/loader-entry.js';
  await assert.rejects(startDeviceUpdater(acc([ld]),Mute,()=>{},{confirmed:true}),/did not reply/);assert.equal(ld.sent.length,0);
  for(const name of ['TLBX-1 Void-Seed SMK37','TLBX-1 FMMI SMK37 In','TLBX-1 MonoMI SMK37','TLBX-1 SynDRM SMK37']){const o=mk(name);assert.equal((await go(acc([ssl,o]))).id.model,'ota-SMK-37');assert.equal(o.sent.length,1);}
  waits=[];const ldv=mk('TLBX-1 FMMI SMK37 Update');assert.equal((await go(acc([ldv],[ldv]))).id.model,'ota-SMK-37');assert.equal(ldv.sent.length,0);assert.deepEqual(waits,[10000]);
- console.log('PASS default updater route: auto output, manual choice, ambiguity, absence, already-running updater, all four TLBX-1 names');
+ const target=mk('TLBX-1 MonoMI SMK37'),other=mk('TLBX-1 SynDRM SMK37 Update');
+ waits=[];
+ for(const access of [acc([target,other]),acc([target],[other])]){
+  await assert.rejects(go(access,{outputId:target.id}),/SynDRM SMK37 Update/);
+  await assert.rejects(go(access),/SynDRM SMK37 Update/);
+ }
+ await assert.rejects(go(acc([ld,other])),/Several device updaters/);
+ assert.deepEqual(waits,[]);
+ assert.equal(target.sent.length+other.sent.length,0);
+ other.state='disconnected';
+ await go(acc([target,other]),{outputId:target.id});
+ assert.equal(target.sent.length,1);
+ const loader=(input,output)=>({id:{model:'ota-SMK-37',version:982,text:'ota-SMK-37_982'},name:ld.name,link:{input:{id:input,state:'connected'},output:{id:output,state:'connected'}}});
+ const verified=loader('in','out');
+ assert.ok(sameLoader(verified,loader('in','out')));
+ assert.ok(!sameLoader(verified,loader('in','other')));
+ assert.ok(!sameLoader(verified,loader('other','out')));
+ for(const kind of ['input','output']){
+  const changed=loader('in','out');
+  changed.link[kind].state='disconnected';
+  assert.equal(sameLoader(changed,verified),false);
+  assert.equal(sameLoader(verified,changed),false);
+  delete changed.link[kind].state;
+  assert.equal(sameLoader(changed,verified),false);
+  assert.equal(sameLoader(verified,changed),false);
+ }
+ console.log('PASS automatic and manual entry, conflicting loaders and changed MIDI ports');
 }
 
 // The updater's own port filter must accept every TLBX-1 firmware, SynDRM included:

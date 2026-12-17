@@ -3,6 +3,10 @@
 User-visible changes for the standalone SynDRM firmware for SMK-37 Pro.
 SMK-37_986 is the update identity, not a semantic release version.
 
+## [Unreleased]
+
+- The browser updater now stops when an active updater conflicts with the selected keyboard or multiple updaters are visible. Before installation, it verifies the device identity and requires the original and rediscovered MIDI inputs and outputs to be connected with matching IDs.
+
 ## [0.1.0] - 2026-12-13
 
 - Added a fourteen-lane drum machine adapted from desktop TLBX-1 SynDRM: kick, snare, clap, hat, perc 1 (plucked), perc 2 (FM) and crash synth lanes, plus seven sample lanes whose controls are in place but which are silent until a sample source is added.
