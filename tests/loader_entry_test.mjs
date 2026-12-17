@@ -5,8 +5,13 @@ const port={name:'Melodee',state:'connected',async open(){opened++;},async close
 function midi(outs,ins=[]){
  return Object.assign(new EventTarget(),{sysexEnabled:true,outputs:new Map(outs.map(p=>[p.id,p])),inputs:new Map(ins.map(p=>[p.id,p]))});
 }
+function notifyPort(bus,port,state){
+ port.state=state;
+ bus.dispatchEvent(Object.assign(new Event('statechange'),{port}));
+}
 function transition(access,selected,name=selected.name.replace(/^\d+- /,'').replace(/ In$/,'')+' Update'){
- selected.state='disconnected';
+ selected.type='output';
+ notifyPort(access,selected,'disconnected');
  access.outputs.delete(selected.id);
  const link={closed:false,async close(){this.closed=true;}};
  for(const type of ['input','output']){
@@ -36,9 +41,23 @@ console.log('PASS explicit selected-port entry, confirmation, wrong-port rejecti
 // Default route: automatic output choice, already-running updater, ambiguity and absence.
 import {startDeviceUpdater,sameLoader} from '../web/loader-entry.js';
 {
- const mk=(name,state='connected')=>({id:name,name,state,async open(){},async close(){},sent:[],send(x){this.sent.push(x);}});
+ const mk=(name,state='connected')=>({type:"output",id:name,name,state,async open(){},async close(){},sent:[],send(x){this.sent.push(x);}});
  let waits=[];
- class P{constructor(access){this.access=access;}async waitForAny(filter,ms){waits.push(ms);assert(!filter({model:'SMK-37',version:982}));return filter({model:'ota-SMK-37',version:982})?{link:ms===30000?transition(this.access,[...this.access.outputs.values()].find(p=>p.sent.length)):null,id:{model:'ota-SMK-37',version:982,text:'ota-SMK-37_982'}}:null;}}
+ class P{
+  constructor(access){this.access=access;}
+  async waitForAny(filter,ms){
+   waits.push(ms);
+   assert(!filter({model:'SMK-37',version:982}));
+   const id={model:'ota-SMK-37',version:982,text:'ota-SMK-37_982'};
+   if(!filter(id))return null;
+   const outputs=[...this.access.outputs.values()];
+   if(ms===30000)return {id,link:transition(this.access,outputs.find(p=>p.sent.length))};
+   const input=[...this.access.inputs.values()][0];
+   const output=outputs.find(p=>p.name===input.name)||mk(input.name);
+   this.access.outputs.set(output.id,output);
+   return {id,link:{input,output}};
+  }
+ }
  const acc=midi;
  const go=(a,o={})=>startDeviceUpdater(a,P,()=>{},{confirmed:true,...o});
  await assert.rejects(startDeviceUpdater(acc([mk('TLBX-1 Animate SMK37')]),P,()=>{},{}),/Confirm/);
@@ -53,6 +72,29 @@ import {startDeviceUpdater,sameLoader} from '../web/loader-entry.js';
  waits=[];const ld=mk('TLBX-1 Animate SMK37 Update');
  assert.equal((await go(acc([ld],[ld]))).id.model,'ota-SMK-37');assert.equal(ld.sent.length,0);assert.deepEqual(waits,[10000]);
  const ldOld=mk('Melodee Update');assert.equal((await go(acc([ssl],[ldOld]))).id.model,'ota-SMK-37');assert.equal(ssl.sent.length,0);
+ for(const scenario of ['inputs','outputs','app','replacement','input replacement']){
+  const input={...mk(ld.name),type:'input'},output=mk(ld.name);
+  const bus=acc([output],[input]);
+  let closed=0;
+  const messages=[];
+  class Resume{
+   async waitForAny(filter,ms){
+    assert.equal(ms,10000);
+    const extra=mk(scenario==='app'?'TLBX-1 MonoMI SMK37':'TLBX-1 MonoMI SMK37 Update');
+    if(scenario==='replacement')bus.outputs.delete(output.id);
+    if(scenario==='input replacement')bus.inputs.delete(input.id);
+    if(scenario==='inputs'||scenario==='input replacement')extra.type='input';
+    bus[extra.type+'s'].set(extra.id,extra);
+    return {id:{model:'ota-SMK-37',version:982,text:'ota-SMK-37_982'},
+     link:{input:scenario==='input replacement'?extra:input,output:scenario==='replacement'?extra:output,async close(){closed++;}}};
+   }
+  }
+  await assert.rejects(startDeviceUpdater(bus,Resume,m=>messages.push(m),{confirmed:true}),
+   scenario==='inputs'||scenario==='outputs'?/Several device updaters/:/connection changed/);
+  assert.equal(closed,1);
+  assert.ok(!messages.some(m=>m.includes('Ready for Install')));
+  assert.equal(output.sent.length,0);
+ }
  class Mute{async waitForAny(){return null;}}
  await assert.rejects(startDeviceUpdater(acc([ld]),Mute,()=>{},{confirmed:true}),/did not reply/);assert.equal(ld.sent.length,0);
  for(const name of ['TLBX-1 Void-Seed SMK37','TLBX-1 FMMI SMK37 In','TLBX-1 MonoMI SMK37','TLBX-1 SynDRM SMK37']){const o=mk(name);assert.equal((await go(acc([ssl,o]))).id.model,'ota-SMK-37');assert.equal(o.sent.length,1);}
@@ -69,7 +111,17 @@ import {startDeviceUpdater,sameLoader} from '../web/loader-entry.js';
  other.state='disconnected';
  await go(acc([target,other]),{outputId:target.id});
  assert.equal(target.sent.length,1);
- for(const scenario of ['still connected','peer left','wrong family','transient loader','wrong link']){
+ for(const name of ['SMK-37 Midi','2- SMK-37 Pro','SMK-37 Elite Midi']){
+  const stock=mk(name);
+  const bus=acc([stock]);
+  class Stock{async waitForAny(){
+   return {link:transition(bus,stock,'TLBX-1 Void-Seed SMK37 Update'),id:{model:'ota-SMK-37',version:983,text:'ota-SMK-37_983'}};
+  }}
+  const found=await startDeviceUpdater(bus,Stock,()=>{},{confirmed:true});
+  assert.equal(found.link.output.name,'TLBX-1 Void-Seed SMK37 Update');
+  assert.equal(stock.sent.length,1);
+ }
+ for(const scenario of ['still connected','peer left','wrong family','transient loader','wrong link','loader dropped','peer dropped','selected returned']){
   const first=mk('2- TLBX-1 FMMI SMK37 In'),peer=mk('TLBX-1 FMMI SMK37');
   const bus=acc([first,peer]);
   let link;
@@ -77,6 +129,16 @@ import {startDeviceUpdater,sameLoader} from '../web/loader-entry.js';
    if(scenario==='transient loader')transition(bus,mk('Melodee'));
    if(scenario==='peer left')bus.outputs.delete(peer.id);
    link=transition(bus,scenario==='still connected'?peer:first,scenario==='wrong family'?'Melodee Update':undefined);
+   // Restore the final snapshot so only the event observer can detect the interruption.
+   if(scenario==='loader dropped'||scenario==='peer dropped'){
+    const p=scenario==='loader dropped'?link.input:peer;
+    notifyPort(bus,p,'disconnected');
+    notifyPort(bus,p,'connected');
+   }
+   if(scenario==='selected returned'){
+    notifyPort(bus,first,'connected');
+    notifyPort(bus,first,'disconnected');
+   }
    if(scenario==='wrong link')link.input={...link.input,id:'different'};
    return {link,id:{model:'ota-SMK-37',version:984,text:'ota-SMK-37_984'}};
   }}

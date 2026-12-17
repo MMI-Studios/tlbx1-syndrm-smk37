@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {APP_OUTPUT,LOADER_PORT} from '../vendor/melodee/web/installer/fm1ota.js?v=names4';
+
 // Explicit user action only. Never broadcast a mode switch or program flash.
 export async function enterSelectedLoader(access,outputId,Updater,log,{confirmed=false}={}){
  if(!confirmed)throw Error('Confirm that your sound is saved before starting the device updater.');
  if(!access.sysexEnabled)throw Error('SysEx permission is required.');
  const port=access.outputs.get(outputId);
  if(!port||port.state==='disconnected')throw Error('Selected MIDI output is no longer connected. Refresh MIDI ports.');
- if(!/^(?:\d+- )?(TLBX-1 (?:Animate|Void-Seed|FMMI|MonoMI|SynDRM) SMK37(?: In)?|Melodee(?: In)?|SMK-37(?: Pro| Elite)?(?: Midi)?)$/i.test(port.name||''))
+ if(!APP_OUTPUT.test(port.name||''))
   throw Error('Select the TLBX-1 … SMK37 (or older Melodee) or SMK-37 output belonging to your custom SMK.');
  assertNoLoader(access);
  const peers=smkOutputs(access).filter(p=>p!==port);
@@ -54,15 +56,14 @@ export async function enterSelectedLoader(access,outputId,Updater,log,{confirmed
 
 // Default update route (owner decision 2026-12-07): enter the RAM updater first, because the
 // running firmware's identity reply is not collected by some Windows hosts after a cold power-on.
-const APP_OUTPUT=/^(?:\d+- )?(TLBX-1 (?:Animate|Void-Seed|FMMI|MonoMI|SynDRM) SMK37(?: In)?|Melodee(?: In)?|SMK-37(?: Pro| Elite)?(?: Midi)?)$/i;
-const LOADER_PORT=/^(?:\d+- )?(TLBX-1 (?:Animate|Void-Seed|FMMI|MonoMI|SynDRM) SMK37 Update|Melodee Update)$/i;
 const isLoader=id=>id.model==='ota-SMK-37'&&Number.isInteger(id.version)&&id.version>=922;
 function visibleLoader(access){
  const ports=kind=>[...(access[kind]?.values()||[])].filter(p=>p.state!=='disconnected'&&LOADER_PORT.test(p.name||''));
  const outputs=ports('outputs'),inputs=ports('inputs');
  if(outputs.length>1||inputs.length>1)
   throw Error('Several device updaters are visible: '+[...outputs,...inputs].map(p=>p.name).join(', ')+'. Connect only the intended keyboard.');
- return outputs[0]||inputs[0];
+ const port=outputs[0]||inputs[0];
+ return port&&{name:port.name,input:inputs[0],output:outputs[0]};
 }
 function assertNoLoader(access){
  const loader=visibleLoader(access);
@@ -86,6 +87,18 @@ export async function startDeviceUpdater(access,Updater,log,{confirmed=false,out
   log('The device updater is already running; checking it. No firmware data has been sent.');
   const dev=await new Updater(access,log).waitForAny(isLoader,10000);
   if(!dev)throw Error('The device updater port is visible but did not reply. No programming started. Save this log.');
+  try{
+   const current=visibleLoader(access);
+   const matches=['input','output'].every(kind=>{
+    const port=dev.link[kind];
+    return port?.state==='connected'&&current?.[kind]===port&&(!loader[kind]||loader[kind]===port);
+   });
+   if(!matches||smkOutputs(access).length)
+    throw Error('The updater connection changed. Connect only the intended keyboard and retry. No programming started.');
+  }catch(error){
+   await dev.link.close();
+   throw error;
+  }
   log(`Verified ${dev.id.text}. Ready for Install / resume; no programming started.`);
   return dev;
  }

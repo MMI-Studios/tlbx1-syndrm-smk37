@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-const SMK_PORT_NAMES=/^(?:\d+- )?(?:TLBX-1 (?:Animate|Void-Seed|FMMI|MonoMI|SynDRM) SMK37(?: In| Out| Update)?|Melodee(?: In| Out| Update)?|SMK-37(?: Pro| Elite)?(?: Midi)?)$/i;
+import {SMK_PORT_NAMES} from '../vendor/melodee/web/installer/fm1ota.js?v=names4';
 export async function discoverSmk(access,Updater,log){
  const ports=kind=>[...access[kind].values()].filter(p=>p.state!=='disconnected');
  const inputs=ports('inputs'),outputs=ports('outputs');
