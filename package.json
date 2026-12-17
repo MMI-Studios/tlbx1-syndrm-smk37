@@ -1,0 +1,8 @@
+{
+    "name": "tlbx-syndrm-smk37",
+    "version": "0.1.0",
+    "license": "Proprietary",
+    "private": true,
+    "type": "module",
+    "description": "M-Vave SMK-37 firmware port of the SynDRM drum machine from TLBX-1."
+}

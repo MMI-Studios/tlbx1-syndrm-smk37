@@ -1,0 +1,402 @@
+{
+ "sounds": [
+  {
+   "label": "BD 01",
+   "role": "KICK"
+  },
+  {
+   "label": "BD 02",
+   "role": "KICK"
+  },
+  {
+   "label": "BD 03",
+   "role": "KICK"
+  },
+  {
+   "label": "BD 04",
+   "role": "KICK"
+  },
+  {
+   "label": "BD 05",
+   "role": "KICK"
+  },
+  {
+   "label": "BD 06",
+   "role": "KICK"
+  },
+  {
+   "label": "BD 07",
+   "role": "KICK"
+  },
+  {
+   "label": "BD 08",
+   "role": "KICK"
+  },
+  {
+   "label": "BD 09",
+   "role": "KICK"
+  },
+  {
+   "label": "SN 01",
+   "role": "SNARE"
+  },
+  {
+   "label": "SN 02",
+   "role": "SNARE"
+  },
+  {
+   "label": "SN 03",
+   "role": "SNARE"
+  },
+  {
+   "label": "SN 04",
+   "role": "SNARE"
+  },
+  {
+   "label": "SN 05",
+   "role": "SNARE"
+  },
+  {
+   "label": "SN 06",
+   "role": "SNARE"
+  },
+  {
+   "label": "SN 07",
+   "role": "SNARE"
+  },
+  {
+   "label": "SN 08",
+   "role": "SNARE"
+  },
+  {
+   "label": "SN 09",
+   "role": "SNARE"
+  },
+  {
+   "label": "CH 01",
+   "role": "CHAT"
+  },
+  {
+   "label": "CH 02",
+   "role": "CHAT"
+  },
+  {
+   "label": "CH 03",
+   "role": "CHAT"
+  },
+  {
+   "label": "CH 04",
+   "role": "CHAT"
+  },
+  {
+   "label": "CH 05",
+   "role": "CHAT"
+  },
+  {
+   "label": "OH 01",
+   "role": "OHAT"
+  },
+  {
+   "label": "OH 02",
+   "role": "OHAT"
+  },
+  {
+   "label": "OH 03",
+   "role": "OHAT"
+  },
+  {
+   "label": "OH 04",
+   "role": "OHAT"
+  },
+  {
+   "label": "CY 01",
+   "role": "CYM"
+  },
+  {
+   "label": "CY 02",
+   "role": "CYM"
+  },
+  {
+   "label": "CY 03",
+   "role": "CYM"
+  },
+  {
+   "label": "CY 04",
+   "role": "CYM"
+  },
+  {
+   "label": "LO 01",
+   "role": "LOW"
+  },
+  {
+   "label": "LO 02",
+   "role": "LOW"
+  },
+  {
+   "label": "LO 03",
+   "role": "LOW"
+  },
+  {
+   "label": "LO 04",
+   "role": "LOW"
+  },
+  {
+   "label": "TN 01",
+   "role": "TONE"
+  },
+  {
+   "label": "TN 02",
+   "role": "TONE"
+  },
+  {
+   "label": "TN 03",
+   "role": "TONE"
+  },
+  {
+   "label": "TN 04",
+   "role": "TONE"
+  },
+  {
+   "label": "TN 05",
+   "role": "TONE"
+  },
+  {
+   "label": "TN 06",
+   "role": "TONE"
+  },
+  {
+   "label": "TN 07",
+   "role": "TONE"
+  },
+  {
+   "label": "TN 08",
+   "role": "TONE"
+  },
+  {
+   "label": "PC 01",
+   "role": "NOISE"
+  },
+  {
+   "label": "PC 02",
+   "role": "NOISE"
+  },
+  {
+   "label": "PC 03",
+   "role": "NOISE"
+  },
+  {
+   "label": "PC 04",
+   "role": "NOISE"
+  },
+  {
+   "label": "FX 01",
+   "role": "FX"
+  },
+  {
+   "label": "FX 02",
+   "role": "FX"
+  },
+  {
+   "label": "FX 03",
+   "role": "FX"
+  },
+  {
+   "label": "FX 04",
+   "role": "FX"
+  }
+ ],
+ "kits": [
+  {
+   "name": "DEEP",
+   "sounds": [
+    1,
+    10,
+    19,
+    24,
+    32,
+    36,
+    46
+   ]
+  },
+  {
+   "name": "SUB",
+   "sounds": [
+    2,
+    11,
+    19,
+    24,
+    32,
+    44,
+    48
+   ]
+  },
+  {
+   "name": "DUST",
+   "sounds": [
+    2,
+    11,
+    20,
+    25,
+    32,
+    44,
+    40
+   ]
+  },
+  {
+   "name": "WOOD",
+   "sounds": [
+    3,
+    12,
+    20,
+    25,
+    33,
+    37,
+    49
+   ]
+  },
+  {
+   "name": "WARM",
+   "sounds": [
+    3,
+    12,
+    20,
+    28,
+    33,
+    38,
+    42
+   ]
+  },
+  {
+   "name": "ROOM",
+   "sounds": [
+    4,
+    13,
+    20,
+    28,
+    33,
+    39,
+    50
+   ]
+  },
+  {
+   "name": "TAPE",
+   "sounds": [
+    4,
+    13,
+    21,
+    29,
+    33,
+    39,
+    47
+   ]
+  },
+  {
+   "name": "IRON",
+   "sounds": [
+    5,
+    14,
+    21,
+    29,
+    33,
+    45,
+    51
+   ]
+  },
+  {
+   "name": "GRIT",
+   "sounds": [
+    5,
+    14,
+    21,
+    30,
+    34,
+    46,
+    36
+   ]
+  },
+  {
+   "name": "STEEL",
+   "sounds": [
+    6,
+    15,
+    21,
+    30,
+    34,
+    40,
+    48
+   ]
+  },
+  {
+   "name": "CHROME",
+   "sounds": [
+    6,
+    15,
+    22,
+    31,
+    34,
+    40,
+    44
+   ]
+  },
+  {
+   "name": "GLASS",
+   "sounds": [
+    7,
+    16,
+    22,
+    31,
+    34,
+    41,
+    49
+   ]
+  },
+  {
+   "name": "SPARK",
+   "sounds": [
+    7,
+    16,
+    22,
+    26,
+    34,
+    42,
+    38
+   ]
+  },
+  {
+   "name": "ACID",
+   "sounds": [
+    8,
+    17,
+    22,
+    26,
+    35,
+    47,
+    50
+   ]
+  },
+  {
+   "name": "BLADE",
+   "sounds": [
+    8,
+    17,
+    23,
+    27,
+    35,
+    47,
+    39
+   ]
+  },
+  {
+   "name": "NEON",
+   "sounds": [
+    9,
+    18,
+    23,
+    27,
+    35,
+    43,
+    51
+   ]
+  }
+ ]
+}

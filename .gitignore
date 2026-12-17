@@ -1,0 +1,9 @@
+/build/
+/tools-local/
+/web/syndrm.wasm
+/web/update-release.json
+/assets/stock/*.fwsc
+/assets/samples*
+__pycache__/
+*.pyc
+*.log

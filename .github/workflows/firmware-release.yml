@@ -1,0 +1,124 @@
+name: SMK-37 firmware
+on:
+  pull_request:
+    branches: ['release/*']
+  push:
+    branches: ['release/*']
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.event.deleted != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      asset: ${{ steps.version.outputs.asset }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - name: Match the release ref to package.json
+        id: version
+        shell: bash
+        run: |
+          version=$(node -p "require('./package.json').version")
+          [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            [[ "$GITHUB_REF_NAME" == "v$version" ]]
+          else
+            [[ "${GITHUB_BASE_REF:-$GITHUB_REF_NAME}" == "release/$version" ]]
+          fi
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          echo "asset=TLBX-SynDRM-SMK37-Firmware-$version.bin" >> "$GITHUB_OUTPUT"
+      - name: Install the verified JieLi tools
+        shell: bash
+        run: |
+          curl -fsSL --retry 3 --proto '=https' --proto-redir '=https' https://pkgman.jieliapp.com/s/linux-toolchain | tar -xJ -C "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP/jieli-linux-toolchains-20260730.1"
+          sha256sum -c - <<'HASHES'
+          c45189ee624de0430deb0db02e6dce171fb5538e7fe323e3964dc8ac6236240f  pi32v2/bin/clang
+          fd61aff15616bb6f6b58fd2e9ede7af741c7bf05facb3e0cb3d3c9817c268fd9  pi32v2/bin/ld
+          295151226e28891115c97262e6460a06fe67fc0753858e0df3234eb000ea6e66  common/bin/objcopy
+          f7e449e2c8001d5ed4493a45d1f5f304c8910418e4074acdc8715079ef64e08a  common/bin/objdump
+          HASHES
+          echo "JIELI_TOOLCHAIN=$PWD" >> "$GITHUB_ENV"
+      - run: python3 tools/build.py smk
+      - name: Package the portable update
+        shell: bash
+        env:
+          STOCK_URL: ${{ vars.SMK37_V016_URL }}
+          ASSET: ${{ steps.version.outputs.asset }}
+        run: |
+          : "${STOCK_URL:?Set SMK37_V016_URL to the direct official V016 HTTPS download}"
+          stock='assets/stock/SMK-37 Pro_016.fwsc'
+          mkdir -p assets/stock dist
+          curl -fsSL --retry 3 --proto '=https' --proto-redir '=https' -o "$stock" -- "$STOCK_URL"
+          echo "2d98ce72530e71d617384963423820536f094501299e2cfec0a8d3c3fb6bcfb0  $stock" | sha256sum -c -
+          node tools/package.mjs
+          cp build/smk/syndrm-update.bin "dist/$ASSET"
+          cd dist
+          test -s "$ASSET"
+          sha256sum "$ASSET" > "$ASSET.sha256"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: firmware
+          path: dist/TLBX-*.bin*
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: release-${{ needs.build.outputs.tag }}
+      cancel-in-progress: false
+    env:
+      TAG: ${{ needs.build.outputs.tag }}
+      ASSET: ${{ needs.build.outputs.asset }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: firmware
+      - name: Publish only the tagged commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c "$ASSET.sha256"
+          refs=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG")
+          if ! jq -e --arg ref "refs/tags/$TAG" 'any(.[]; .ref == $ref)' <<< "$refs" >/dev/null; then
+            [[ "$GITHUB_REF_TYPE" == branch ]] || exit 1
+            echo "Build retained. Push $TAG on this commit to publish."
+            exit 0
+          fi
+          object=$(jq -c --arg ref "refs/tags/$TAG" '.[] | select(.ref == $ref) | .object' <<< "$refs")
+          if [[ $(jq -r .type <<< "$object") == tag ]]; then
+            object=$(gh api "repos/$GH_REPO/git/tags/$(jq -r .sha <<< "$object")" --jq .object)
+          fi
+          [[ $(jq -r .sha <<< "$object") == "$GITHUB_SHA" ]] || {
+            echo "::error::Release tag points to another commit"
+            exit 1
+          }
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            mkdir existing
+            for file in "$ASSET" "$ASSET.sha256"; do
+              if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -Fxq "$file"; then
+                gh release download "$TAG" -p "$file" -D existing
+                cmp "$file" "existing/$file"
+              else
+                gh release upload "$TAG" "$file"
+              fi
+            done
+          else
+            gh release create "$TAG" "$ASSET" "$ASSET.sha256" --verify-tag --generate-notes --title "TLBX SynDRM SMK-37 $TAG"
+          fi

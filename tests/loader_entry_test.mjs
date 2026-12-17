@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import {enterSelectedLoader} from '../web/loader-entry.js';
+let sends=[],opened=0,closed=0,reply=true;
+const port={name:'Melodee',state:'connected',async open(){opened++;},async close(){closed++;},send(x){sends.push(x);}};
+const access={sysexEnabled:true,outputs:new Map([['smk',port],['ssl',{...port,name:'SSL 12 MIDI'}]])};
+class Probe{async waitForAny(filter,ms){assert.equal(ms,30000);assert(!filter({model:'SMK-37',version:982}));assert(!filter({model:'ota-FM-1',version:982}));assert(!filter({model:'ota-SMK-37',version:921}));const id={model:'ota-SMK-37',version:982,text:'ota-SMK-37_982'};return reply&&filter(id)?{id}:null;}}
+const run=(id='smk',confirmed=true)=>enterSelectedLoader(access,id,Probe,()=>{},{confirmed});
+await assert.rejects(run('smk',false),/Confirm/);
+await assert.rejects(run('missing'),/no longer/);
+await assert.rejects(run('ssl'),/Select/);
+assert.equal(sends.length,0);
+assert.equal((await run()).id.model,'ota-SMK-37');
+assert.deepEqual(sends,[[0xf0,0x22,0x24,0x35,0x7f,0xf7]]);
+assert.equal(opened,1);assert.equal(closed,1);
+reply=false;await assert.rejects(run(),/No programming started/);
+assert.equal(sends.length,2);assert.equal(closed,2);
+console.log('PASS explicit selected-port entry, confirmation, wrong-port rejection, loader identity gate and no-reply failure');
+
+// Default route: automatic output choice, already-running updater, ambiguity and absence.
+import {startDeviceUpdater} from '../web/loader-entry.js';
+{
+ const mk=(name,state='connected')=>({id:name,name,state,async open(){},async close(){},sent:[],send(x){this.sent.push(x);}});
+ let waits=[];
+ class P{async waitForAny(filter,ms){waits.push(ms);assert(!filter({model:'SMK-37',version:982}));return filter({model:'ota-SMK-37',version:982})?{id:{model:'ota-SMK-37',version:982,text:'ota-SMK-37_982'}}:null;}}
+ const acc=(outs,ins=[])=>({sysexEnabled:true,outputs:new Map(outs.map(p=>[p.id,p])),inputs:new Map(ins.map(p=>[p.id,p]))});
+ const go=(a,o={})=>startDeviceUpdater(a,P,()=>{},{confirmed:true,...o});
+ await assert.rejects(startDeviceUpdater(acc([mk('TLBX-1 Animate SMK37')]),P,()=>{},{}),/Confirm/);
+ const app=mk('TLBX-1 Animate SMK37'),ssl=mk('SSL 12 MIDI');
+ assert.equal((await go(acc([ssl,app]))).id.model,'ota-SMK-37');
+ assert.deepEqual(app.sent,[[0xf0,0x22,0x24,0x35,0x7f,0xf7]]);assert.equal(ssl.sent.length,0);assert.deepEqual(waits,[30000]);
+ const old=mk('Melodee In');assert.equal((await go(acc([old]))).id.version,982);assert.equal(old.sent.length,1);
+ const a=mk('TLBX-1 Animate SMK37 In'),b=mk('Melodee');
+ await assert.rejects(go(acc([a,b])),/Several SMK outputs/);assert.equal(a.sent.length+b.sent.length,0);
+ assert.equal((await go(acc([a,b]),{outputId:'Melodee'})).id.model,'ota-SMK-37');assert.equal(b.sent.length,1);assert.equal(a.sent.length,0);
+ await assert.rejects(go(acc([ssl,mk('TLBX-1 Animate SMK37','disconnected')])),/No TLBX-1 … SMK37/);assert.equal(ssl.sent.length,0);
+ waits=[];const ld=mk('TLBX-1 Animate SMK37 Update');
+ assert.equal((await go(acc([ld],[ld]))).id.model,'ota-SMK-37');assert.equal(ld.sent.length,0);assert.deepEqual(waits,[10000]);
+ const ldOld=mk('Melodee Update');assert.equal((await go(acc([ssl],[ldOld]))).id.model,'ota-SMK-37');assert.equal(ssl.sent.length,0);
+ class Mute{async waitForAny(){return null;}}
+ await assert.rejects(startDeviceUpdater(acc([ld]),Mute,()=>{},{confirmed:true}),/did not reply/);assert.equal(ld.sent.length,0);
+ for(const name of ['TLBX-1 Void-Seed SMK37','TLBX-1 FMMI SMK37 In','TLBX-1 MonoMI SMK37','TLBX-1 SynDRM SMK37']){const o=mk(name);assert.equal((await go(acc([ssl,o]))).id.model,'ota-SMK-37');assert.equal(o.sent.length,1);}
+ waits=[];const ldv=mk('TLBX-1 FMMI SMK37 Update');assert.equal((await go(acc([ldv],[ldv]))).id.model,'ota-SMK-37');assert.equal(ldv.sent.length,0);assert.deepEqual(waits,[10000]);
+ console.log('PASS default updater route: auto output, manual choice, ambiguity, absence, already-running updater, all four TLBX-1 names');
+}
+
+// The updater's own port filter must accept every TLBX-1 firmware, SynDRM included:
+// a keyboard already running SynDRM enters its updater as "TLBX-1 SynDRM SMK37 Update".
+{const {SMK_PORT_NAMES}=await import('../vendor/melodee/web/installer/fm1ota.js');
+ for(const n of ['TLBX-1 SynDRM SMK37','TLBX-1 SynDRM SMK37 Update','2- TLBX-1 SynDRM SMK37 Update','TLBX-1 MonoMI SMK37 Update','Melodee Update'])assert.ok(SMK_PORT_NAMES.test(n),n);
+ assert.ok(!SMK_PORT_NAMES.test('SSL V-MIDI Port 1'));
+ console.log('PASS updater port filter: every TLBX-1 name, SynDRM included');}
