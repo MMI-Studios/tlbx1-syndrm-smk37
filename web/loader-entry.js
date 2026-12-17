@@ -8,19 +8,48 @@ export async function enterSelectedLoader(access,outputId,Updater,log,{confirmed
  if(!/^(?:\d+- )?(TLBX-1 (?:Animate|Void-Seed|FMMI|MonoMI|SynDRM) SMK37(?: In)?|Melodee(?: In)?|SMK-37(?: Pro| Elite)?(?: Midi)?)$/i.test(port.name||''))
   throw Error('Select the TLBX-1 … SMK37 (or older Melodee) or SMK-37 output belonging to your custom SMK.');
  assertNoLoader(access);
- await port.open();
- try{
-  assertNoLoader(access);
-  if(access.outputs.get(outputId)!==port||port.state==='disconnected')throw Error('Selected MIDI output changed. Refresh MIDI ports.');
-  port.send([0xf0,0x22,0x24,0x35,0x7f,0xf7]);
+ const peers=smkOutputs(access).filter(p=>p!==port);
+ const family=name=>name.replace(/^\d+- /,'').replace(/ (In|Update)$/i,'').toLowerCase();
+ const selected=family(port.name);
+ const loaders=new Map();
+ let ambiguous=false;
+ // Web MIDI assigns new IDs in updater mode. Track the entire transition,
+ // including competing ports that disappear before discovery finishes.
+ function observe({port:p}){
+  if(LOADER_PORT.test(p.name||'')){
+   if(p.state!=='connected'||port.state==='connected'||(loaders.has(p.type)&&loaders.get(p.type)!==p))ambiguous=true;
+   loaders.set(p.type,p);
+  }else if(p.type==='output'&&APP_OUTPUT.test(p.name||'')&&
+    (p===port?p.state==='connected'&&loaders.size:!peers.includes(p)||p.state!=='connected'))ambiguous=true;
  }
- finally{try{await port.close();}catch(e){log('Port disconnected during updater entry: '+e.message);}}
- log(`Requested the built-in updater on ${port.name}. Sound stops; no firmware data has been sent.`);
- const up=new Updater(access,log);
- const dev=await up.waitForAny(id=>id.model==='ota-SMK-37'&&Number.isInteger(id.version)&&id.version>=922,30000);
- if(!dev)throw Error('The device updater did not reply. No programming started. Do not repeat installation blindly; save this log.');
- log(`Verified ${dev.id.text}. Ready for Install / resume; no programming started.`);
- return dev;
+ await port.open();
+ access.addEventListener('statechange',observe);
+ try{
+  try{
+   assertNoLoader(access);
+   if(access.outputs.get(outputId)!==port||port.state!=='connected')throw Error('Selected MIDI output changed. Refresh MIDI ports.');
+   port.send([0xf0,0x22,0x24,0x35,0x7f,0xf7]);
+  }finally{try{await port.close();}catch(e){log('Port disconnected during updater entry: '+e.message);}}
+  log(`Requested the built-in updater on ${port.name}. Sound stops; no firmware data has been sent.`);
+  const dev=await new Updater(access,log).waitForAny(isLoader,30000);
+  if(!dev)throw Error('The device updater did not reply. No programming started. Do not repeat installation blindly; save this log.');
+  try{
+   visibleLoader(access);
+   const remaining=smkOutputs(access);
+   const matches=['input','output'].every(kind=>{
+    const p=dev.link[kind];
+    return p?.state==='connected'&&access[kind+'s'].get(p.id)===p&&LOADER_PORT.test(p.name||'')&&
+     (!loaders.has(kind)||loaders.get(kind)===p)&&
+     (selected.startsWith('smk-37')||family(p.name)===selected);
+   });
+   if(ambiguous||port.state!=='disconnected'||remaining.length!==peers.length||
+      peers.some(p=>p.state!=='connected'||!remaining.includes(p))||!matches||
+      family(dev.link.input.name)!==family(dev.link.output.name))
+    throw Error('Could not match the updater to '+port.name+'. Connect only the intended keyboard and retry. No programming started.');
+  }catch(error){await dev.link.close();throw error;}
+  log(`Verified ${dev.id.text} on ${dev.link.output.name}. Ready for Install / resume; no programming started.`);
+  return dev;
+ }finally{access.removeEventListener('statechange',observe);}
 }
 
 // Default update route (owner decision 2026-12-07): enter the RAM updater first, because the

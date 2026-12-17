@@ -2,7 +2,7 @@
 import {parsePackage,installSmk} from '../vendor/melodee/web/installer/smk37-update.js';
 import {Updater} from '../vendor/melodee/web/installer/fm1ota.js?v=names3';
 import {discoverSmk} from './discovery.js?v=names2';
-import {startDeviceUpdater,smkOutputs,sameLoader} from './loader-entry.js?v=ports2';
+import {startDeviceUpdater,smkOutputs,sameLoader} from './loader-entry.js?v=ports3';
 import {backupSaved,restoreSaved,backupName} from './saved-data.js?v=restore2';
 import {backupOwner} from './storage-protocol.mjs?v=restore1';
 let restoreData=null;

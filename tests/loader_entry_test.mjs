@@ -2,8 +2,24 @@ import assert from 'node:assert/strict';
 import {enterSelectedLoader} from '../web/loader-entry.js';
 let sends=[],opened=0,closed=0,reply=true;
 const port={name:'Melodee',state:'connected',async open(){opened++;},async close(){closed++;},send(x){sends.push(x);}};
-const access={sysexEnabled:true,outputs:new Map([['smk',port],['ssl',{...port,name:'SSL 12 MIDI'}]])};
-class Probe{async waitForAny(filter,ms){assert.equal(ms,30000);assert(!filter({model:'SMK-37',version:982}));assert(!filter({model:'ota-FM-1',version:982}));assert(!filter({model:'ota-SMK-37',version:921}));const id={model:'ota-SMK-37',version:982,text:'ota-SMK-37_982'};return reply&&filter(id)?{id}:null;}}
+function midi(outs,ins=[]){
+ return Object.assign(new EventTarget(),{sysexEnabled:true,outputs:new Map(outs.map(p=>[p.id,p])),inputs:new Map(ins.map(p=>[p.id,p]))});
+}
+function transition(access,selected,name=selected.name.replace(/^\d+- /,'').replace(/ In$/,'')+' Update'){
+ selected.state='disconnected';
+ access.outputs.delete(selected.id);
+ const link={closed:false,async close(){this.closed=true;}};
+ for(const type of ['input','output']){
+  const p={name,id:'fresh-'+type,type,state:'connected'};
+  link[type]=p;
+  access[type+'s'].set(p.id,p);
+  access.dispatchEvent(Object.assign(new Event('statechange'),{port:p}));
+ }
+ return link;
+}
+port.id='smk';
+const access=midi([port,{...port,id:'ssl',name:'SSL 12 MIDI'}]);
+class Probe{async waitForAny(filter,ms){assert.equal(ms,30000);assert(!filter({model:'SMK-37',version:982}));assert(!filter({model:'ota-FM-1',version:982}));assert(!filter({model:'ota-SMK-37',version:921}));const id={model:'ota-SMK-37',version:982,text:'ota-SMK-37_982'};return reply&&filter(id)?{id,link:transition(access,port)}:null;}}
 const run=(id='smk',confirmed=true)=>enterSelectedLoader(access,id,Probe,()=>{},{confirmed});
 await assert.rejects(run('smk',false),/Confirm/);
 await assert.rejects(run('missing'),/no longer/);
@@ -12,6 +28,7 @@ assert.equal(sends.length,0);
 assert.equal((await run()).id.model,'ota-SMK-37');
 assert.deepEqual(sends,[[0xf0,0x22,0x24,0x35,0x7f,0xf7]]);
 assert.equal(opened,1);assert.equal(closed,1);
+port.state='connected';access.outputs.clear();access.inputs.clear();access.outputs.set(port.id,port);
 reply=false;await assert.rejects(run(),/No programming started/);
 assert.equal(sends.length,2);assert.equal(closed,2);
 console.log('PASS explicit selected-port entry, confirmation, wrong-port rejection, loader identity gate and no-reply failure');
@@ -21,8 +38,8 @@ import {startDeviceUpdater,sameLoader} from '../web/loader-entry.js';
 {
  const mk=(name,state='connected')=>({id:name,name,state,async open(){},async close(){},sent:[],send(x){this.sent.push(x);}});
  let waits=[];
- class P{async waitForAny(filter,ms){waits.push(ms);assert(!filter({model:'SMK-37',version:982}));return filter({model:'ota-SMK-37',version:982})?{id:{model:'ota-SMK-37',version:982,text:'ota-SMK-37_982'}}:null;}}
- const acc=(outs,ins=[])=>({sysexEnabled:true,outputs:new Map(outs.map(p=>[p.id,p])),inputs:new Map(ins.map(p=>[p.id,p]))});
+ class P{constructor(access){this.access=access;}async waitForAny(filter,ms){waits.push(ms);assert(!filter({model:'SMK-37',version:982}));return filter({model:'ota-SMK-37',version:982})?{link:ms===30000?transition(this.access,[...this.access.outputs.values()].find(p=>p.sent.length)):null,id:{model:'ota-SMK-37',version:982,text:'ota-SMK-37_982'}}:null;}}
+ const acc=midi;
  const go=(a,o={})=>startDeviceUpdater(a,P,()=>{},{confirmed:true,...o});
  await assert.rejects(startDeviceUpdater(acc([mk('TLBX-1 Animate SMK37')]),P,()=>{},{}),/Confirm/);
  const app=mk('TLBX-1 Animate SMK37'),ssl=mk('SSL 12 MIDI');
@@ -52,6 +69,21 @@ import {startDeviceUpdater,sameLoader} from '../web/loader-entry.js';
  other.state='disconnected';
  await go(acc([target,other]),{outputId:target.id});
  assert.equal(target.sent.length,1);
+ for(const scenario of ['still connected','peer left','wrong family','transient loader','wrong link']){
+  const first=mk('2- TLBX-1 FMMI SMK37 In'),peer=mk('TLBX-1 FMMI SMK37');
+  const bus=acc([first,peer]);
+  let link;
+  class Race{async waitForAny(){
+   if(scenario==='transient loader')transition(bus,mk('Melodee'));
+   if(scenario==='peer left')bus.outputs.delete(peer.id);
+   link=transition(bus,scenario==='still connected'?peer:first,scenario==='wrong family'?'Melodee Update':undefined);
+   if(scenario==='wrong link')link.input={...link.input,id:'different'};
+   return {link,id:{model:'ota-SMK-37',version:984,text:'ota-SMK-37_984'}};
+  }}
+  await assert.rejects(startDeviceUpdater(bus,Race,()=>{},{confirmed:true,outputId:first.id}),/Could not match/);
+  assert.equal(link.closed,true);
+  assert.equal(peer.sent.length,0);
+ }
  const loader=(input,output)=>({id:{model:'ota-SMK-37',version:982,text:'ota-SMK-37_982'},name:ld.name,link:{input:{id:input,state:'connected'},output:{id:output,state:'connected'}}});
  const verified=loader('in','out');
  assert.ok(sameLoader(verified,loader('in','out')));
