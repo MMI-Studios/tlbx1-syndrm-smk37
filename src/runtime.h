@@ -5,6 +5,8 @@
 #include "engine.h"
 #include "effects.h"
 void af_init(void);
+void device_reset(void);
+int device_valid(unsigned,unsigned);
 void af_render_q15(int32_t *,unsigned);
 void af_render(unsigned);
 float *af_output(void);

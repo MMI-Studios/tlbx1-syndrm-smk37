@@ -3,6 +3,11 @@
 // Preserve its Pro016 layout, protected-byte and serialization checks. Only the
 // application release allowlist differs. SynDRM uses its own synthesis runtime.
 import {Package,crc16,sha256hex} from '../vendor/melodee/web/installer/fm1pkg.js';
+import {readFileSync} from 'node:fs';
+const version = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+const expectedVersion = 'SynDRM ' + version;
+if (!/^(0|[1-9]\d*)(\.(0|[1-9]\d*)){2}$/.test(version) || expectedVersion.length >= 32)
+ throw Error('Invalid package.json version for SMK header');
 const LO=0x4000,HI=0x9d000;
 export const STOCK_SHA='2d98ce72530e71d617384963423820536f094501299e2cfec0a8d3c3fb6bcfb0';
 /* M-VAVE's official SMK-37 Pro V016 firmware is not distributed with this repository. */
@@ -52,7 +57,7 @@ class SMKPackage extends Package{
 }
 export async function buildSynDRMPackage(stock,app,release){
  if(await sha256hex(stock)!==STOCK_SHA)throw Error('Requires unmodified official SMK-37 Pro016 package');
- if(release?.product!=='SMK-37_986'||release.version!=='SynDRM 0.1'||app.length!==release.bytes||await sha256hex(app)!==release.sha256||app.length<4||app.length>0x8dfbc||app.length%4||u32(app,0)!==0x00808104)throw Error('SynDRM candidate identity/hash/size failed');
+ if(release?.product!=='SMK-37_986'||release.version!==expectedVersion||app.length!==release.bytes||await sha256hex(app)!==release.sha256||app.length<4||app.length>0x8dfbc||app.length%4||u32(app,0)!==0x00808104)throw Error('SynDRM candidate identity/hash/size failed');
  const pkg=new SMKPackage(stock);
  if(pkg.blocks!==36||pkg.flashSize!==HI||pkg.appBase!==LO||pkg.appOff!==0x4120||pkg.app.size!==619704||pkg.chipKey!==0x980f||crc32(pkg.flash.subarray(0,LO))!==0x3a04ad23)throw Error('Unsupported SMK Pro016 flash layout');
  const before=pkg.flash.slice();pkg.setApp(app);

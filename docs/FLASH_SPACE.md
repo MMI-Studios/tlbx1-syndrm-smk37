@@ -1,4 +1,4 @@
-# Flash space (updated 2026-12-16 for BUILD 8)
+# Flash space (2026-12-17 device build)
 
 Measured from the SynDRM 0.1 BUILD 5 build (`build/smk/manifest.json`, `app.ld`) and
 the flash ranges used by the five TLBX-1 firmwares' storage code. The SMK-37's
@@ -15,10 +15,10 @@ checked against the updater and boot code.
 
 | Where | Size | Use |
 | --- | ---: | --- |
-| Firmware image | 350,600 of 581,564 bytes | Code, factory patches, grooves and locks, sample bank |
+| Firmware image | 357,080 of 581,564 bytes | Code, factory patches, grooves and locks, sample bank |
 | Built-in sample bank | 167,644 bytes (163.7 KiB) | 51 sounds, 16 kits, 4-bit ADPCM ([SAMPLE_BANK.md](SAMPLE_BANK.md)) |
-| Left in the image | **230,964 bytes (225.5 KiB)** | Kept free for features; more samples later |
-| DSPHOT SRAM (audio code, 48 KiB) | 6,104 bytes free | Engine and effects code and their constants |
+| Left in the image | **224,484 bytes (219.2 KiB)** | Kept free for features; more samples later |
+| DSPHOT SRAM (audio code, 48 KiB) | 6,104 bytes free in BUILD 8 | Engine and effects code and their constants |
 | Free runtime-writable flash (0xbd000–0xc0000) | **12,288 bytes (12 KiB)** | Too small for a useful sample area |
 | Spare RAM | 19,684 bytes (19.2 KiB) after static data (BUILD 7 adds a 4 KiB restore buffer) | Samples play straight from flash |
 
@@ -61,10 +61,12 @@ another instrument's patches:
 | SynDRM | 0xf5000–0xfd000 | 0xfd000 | 36 KiB |
 | **Free** | **0xbd000–0xc0000** | | **12 KiB** |
 
-SynDRM fits its 64 user patches into 36 KiB by storing each patch in 224 bytes
-(one byte per parameter) and sixteen patches per A/B sector pair.
+SynDRM fits its 64 user patches into 36 KiB by storing each patch in 232 bytes
+(packed lane fields and device settings) and sixteen patches per A/B sector pair.
 
 ## RAM
+
+The device build leaves 18,948 bytes after static data and 156,992 audio resource bytes after reserving 32 KiB for grain capture.
 
 Static data ends at 0x1c1a2fc of the 96 KiB RAM region at BUILD 5 (23,812 bytes,
 about 23.3 KiB, free; BUILD 1 ended at 0x1c1936c with 27,796 bytes free: step locks

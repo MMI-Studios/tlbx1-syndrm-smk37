@@ -5,9 +5,9 @@
 #define AF_STORE_SLOTS 4u
 #define AF_STORE_MAX 3840u
 #define AF_STORE_PATCH_MAX 232u
-#define AF_STORE_FIRST 0xf5000u
-#define AF_STORE_END 0xfd000u
-#define AF_STORE_MARKER 0xfd000u
+#define AF_STORE_FIRST 0x9d000u
+#define AF_STORE_END 0xa5000u
+#define AF_STORE_MARKER 0xfe000u
 enum {AF_STORE_OK=0,AF_STORE_UNOWNED=-1,AF_STORE_IO=-2,AF_STORE_INVALID=-3,AF_STORE_EMPTY=-4};
 typedef struct {
  void *user;
@@ -17,6 +17,13 @@ typedef struct {
  uint32_t unit;
  unsigned mounted;
 } af_storage;
+#define AF_OWNER 0x314f4453u
+#define AF_LEGACY_FIRST 0xf5000u
+#define AF_LEGACY_MARKER 0xfd000u
+int af_storage_switch(af_storage*,uint32_t,unsigned,uint8_t*);
+int af_library_read(af_storage*,unsigned,unsigned,uint8_t*,uint32_t*);
+int af_library_write(af_storage*,unsigned,const uint8_t*,unsigned);
+
 int af_storage_range(uint32_t address,unsigned bytes);
 int af_storage_mount(af_storage *store,uint32_t unit);
 /* Explicit confirmed first Save may claim only a completely erased region. */

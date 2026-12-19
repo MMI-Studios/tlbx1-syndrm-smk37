@@ -97,7 +97,7 @@ import {startDeviceUpdater,sameLoader} from '../web/loader-entry.js';
  }
  class Mute{async waitForAny(){return null;}}
  await assert.rejects(startDeviceUpdater(acc([ld]),Mute,()=>{},{confirmed:true}),/did not reply/);assert.equal(ld.sent.length,0);
- for(const name of ['TLBX-1 Void-Seed SMK37','TLBX-1 FMMI SMK37 In','TLBX-1 MonoMI SMK37','TLBX-1 SynDRM SMK37']){const o=mk(name);assert.equal((await go(acc([ssl,o]))).id.model,'ota-SMK-37');assert.equal(o.sent.length,1);}
+ for(const name of ['TLBX-1 Void-Seed SMK37','TLBX-1 FMMI SMK37 In','TLBX-1 MonoMI SMK37','TLBX-1 SynDRM SMK37','TLBX-1 Tape-Deck SMK37','2- TLBX-1 Tape-Deck SMK37 In']){const o=mk(name);assert.equal((await go(acc([ssl,o]))).id.model,'ota-SMK-37');assert.equal(o.sent.length,1);}
  waits=[];const ldv=mk('TLBX-1 FMMI SMK37 Update');assert.equal((await go(acc([ldv],[ldv]))).id.model,'ota-SMK-37');assert.equal(ldv.sent.length,0);assert.deepEqual(waits,[10000]);
  const target=mk('TLBX-1 MonoMI SMK37'),other=mk('TLBX-1 SynDRM SMK37 Update');
  waits=[];

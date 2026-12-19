@@ -111,13 +111,13 @@ async function handshake(link, tries = 3) {
 }
 
 // Only the SMK's own MIDI port names are ever opened or queried: the running
-// firmware ("TLBX-1 Animate|Void-Seed|FMMI|MonoMI|SynDRM SMK37", or "Melodee" before the rename, their
+// firmware ("TLBX-1 Animate|Void-Seed|FMMI|MonoMI|SynDRM|Tape-Deck SMK37", or "Melodee" before the rename, their
 // In/Out, or stock "SMK-37 ...") and its RAM updater ("... Update"). Other interfaces' ports (virtual ports, other
 // synths) are never touched, and cannot slow the search for the updater.
 // Windows prefixes "2- " etc. when two devices share a name.
 // Raw MIDI logging is a diagnostic: off unless the page URL has ?rawlog (e.g. update.html?rawlog).
 const RAW_LOG_LIMIT=(typeof location!=='undefined'&&/[?&]rawlog(?:[=&]|$)/.test(location.search||''))?20:0;
-const custom = '(?:TLBX-1 (?:Animate|Void-Seed|FMMI|MonoMI|SynDRM) SMK37|Melodee)';
+const custom = '(?:TLBX-1 (?:Animate|Void-Seed|FMMI|MonoMI|SynDRM|Tape-Deck|HexR) SMK37|Melodee)';
 const stock = 'SMK-37(?: Pro| Elite)?(?: Midi)?';
 const portName = pattern => new RegExp('^(?:\\d+- )?(?:' + pattern + ')$', 'i');
 export const APP_OUTPUT = portName(custom + '(?: In)?|' + stock);

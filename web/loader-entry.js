@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {APP_OUTPUT,LOADER_PORT} from '../vendor/melodee/web/installer/fm1ota.js?v=names4';
+import {APP_OUTPUT,LOADER_PORT} from '../vendor/melodee/web/installer/fm1ota.js?v=names5';
 
 // Explicit user action only. Never broadcast a mode switch or program flash.
 export async function enterSelectedLoader(access,outputId,Updater,log,{confirmed=false}={}){
