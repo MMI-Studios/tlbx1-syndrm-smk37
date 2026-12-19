@@ -2,7 +2,7 @@
 import {patchStore} from './patch-store.js?v=banks1';
 const patches=patchStore('tlbx-syndrm-patches');
 import {createHardwarePanel} from './hardware.js?v=sim2';
-const SIM={"name": "SynDRM", "wasm": "syndrm.wasm", "proc": "syndrm", "file": "syndrm-project.json", "v": "drums1", "master": 5};
+const SIM={"name": "SynDRM", "wasm": "syndrm.wasm", "proc": "syndrm", "file": "syndrm-project.json", "v": "devices1", "master": 5};
 const $=id=>document.getElementById(id);let context,node,meta,lastState;
 const status=text=>{$('status').textContent=text;};
 const send=message=>node?.port.postMessage(message);

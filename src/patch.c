@@ -5,34 +5,83 @@
 #include "storage.h"
 #define PARAMS FE_COUNT
 #define ENGINE_ID 6u
-/* Compact SynDRM patch: header, one byte per parameter (discrete values or
- * continuous values in 1/200 steps), seven FX bytes, randomization mask, hash. */
-#define FX_AT (12u+PARAMS)
+/* Legacy records have 14 bytes per lane. Keep all nine continuous/sample
+ * fields at their original resolution and combine five discrete fields. */
+#define LEGACY (28u+PARAMS)
+#define LANE_BYTES 11u
+#define FX_AT (12u+SD_LANES*LANE_BYTES)
 #define MASK_AT (FX_AT+8u)
-#define PAYLOAD (MASK_AT+8u)
+#define DEV_AT (MASK_AT+4u)
+#define PAYLOAD (DEV_AT+50u+4u)
+static unsigned packed(unsigned i){
+ if(i<4)return vf_setting(8+i);
+ if(i>=36)return vf_setting(76+i-36);
+ unsigned s=12+(i-4)*2;
+ return vf_setting(s)|(vf_setting(s+1)<<4);
+}
 typedef char payload_fits[(PAYLOAD<=AF_STORE_PATCH_MAX&&PAYLOAD<=AF_PATCH_BYTES)?1:-1];
 static unsigned char data[AF_PATCH_BYTES];
 static unsigned selection,current,pending,request_id,slot,bytes,status,occupancy[4],confirm,save_destination;
 static uint32_t read32(unsigned at){return (uint32_t)data[at]|(uint32_t)data[at+1]<<8|(uint32_t)data[at+2]<<16|(uint32_t)data[at+3]<<24;}
 static void put32(unsigned at,uint32_t v){for(unsigned j=0;j<4;j++)data[at+j]=(unsigned char)(v>>(j*8));}
-static uint32_t hash(void){uint32_t h=2166136261u;for(unsigned i=0;i<PAYLOAD-4;i++)h=(h^data[i])*16777619u;return h;}
+static uint32_t hash(unsigned n){uint32_t h=2166136261u;for(unsigned i=0;i<n-4;i++)h=(h^data[i])*16777619u;return h;}
 static unsigned char encode(unsigned i,float v){return (unsigned char)(me_params[i].discrete?v:v*SD_QUANT+.5f);}
-static float decode(unsigned i){return me_params[i].discrete?(float)data[12+i]:data[12+i]/SD_QUANT;}
-static int fx_value(unsigned i){return i==5?(int)data[FX_AT+i]-64:(int)data[FX_AT+i];}
+static void put_lane(unsigned l){
+ unsigned i=SD_P(l,0);
+ uint8_t *d=data+12+l*LANE_BYTES;
+ for(unsigned k=0;k<=SK_PROB;k++)d[k]=encode(i+k,vf_get(i+k));
+ d[7]=encode(i+SK_CUTOFF,vf_get(i+SK_CUTOFF));
+ d[8]=encode(i+SK_RES,vf_get(i+SK_RES));
+ d[9]=(unsigned)vf_get(i+SK_ON)|((unsigned)vf_get(i+SK_FTYPE)<<1)|((unsigned)vf_get(i+SK_PRE)<<3);
+ d[10]=(unsigned)vf_get(i+SK_GROUP)|((unsigned)vf_get(i+SK_CUTBY)<<4);
+}
+static float decode(unsigned i,unsigned n){
+ unsigned v;
+ if(n==LEGACY)v=data[12+i];
+ else{
+  const uint8_t*d=data+12+(i/SD_KINDS)*LANE_BYTES;
+  unsigned k=i%SD_KINDS;
+  switch(k){
+   case SK_ON:v=d[9]&1;break;
+   case SK_FTYPE:v=(d[9]>>1)&3;break;
+   case SK_PRE:v=d[9]>>3;break;
+   case SK_GROUP:v=d[10]&15;break;
+   case SK_CUTBY:v=d[10]>>4;break;
+   case SK_CUTOFF:v=d[7];break;
+   case SK_RES:v=d[8];break;
+   default:v=d[k];break;
+  }
+ }
+ return me_params[i].discrete?(float)v:v/SD_QUANT;
+}
+static int fx_value(unsigned i,unsigned at){return (int)data[at+i]-(i==5?64:0);}
 static void capture(void){
  put32(0,0x31505344u);put32(4,ENGINE_ID);put32(8,PARAMS);
- for(unsigned i=0;i<PARAMS;i++)data[12+i]=encode(i,vf_get(i));
+ for(unsigned l=0;l<SD_LANES;l++)put_lane(l);
  for(unsigned i=0;i<7;i++){data[FX_AT+i]=(unsigned char)(vf_fx_get(i)+(i==5?64:0));}data[FX_AT+7]=(unsigned char)vf_setting(3); /* vintage sample playback */
- put32(MASK_AT,vf_setting(2));put32(PAYLOAD-4,hash());bytes=PAYLOAD;
+ put32(MASK_AT,vf_setting(2));
+ for(unsigned i=0;i<50;i++)data[DEV_AT+i]=packed(i);
+ put32(PAYLOAD-4,hash(PAYLOAD));bytes=PAYLOAD;
 }
 static int restore(unsigned n){
- if(n!=PAYLOAD||read32(0)!=0x31505344u||read32(4)!=ENGINE_ID||read32(8)!=PARAMS||read32(PAYLOAD-4)!=hash())return 0;
- for(unsigned i=0;i<PARAMS;i++){float v=decode(i);if(!(v>=me_params[i].lo&&v<=me_params[i].hi))return 0;}
- for(unsigned i=0;i<7;i++){int v=fx_value(i);if(v<(i==5?-64:0)||v>(i==5?63:127))return 0;}
- if(read32(MASK_AT)>=(1u<<SD_KINDS)||data[FX_AT+7]>1)return 0;
- for(unsigned i=0;i<PARAMS;i++)vf_set(i,decode(i));
- for(unsigned i=0;i<7;i++)vf_fx_set(i,fx_value(i));
- vf_set_setting(2,read32(MASK_AT));vf_set_setting(3,data[FX_AT+7]);
+ if((n!=LEGACY&&n!=PAYLOAD)||read32(0)!=0x31505344u||read32(4)!=ENGINE_ID||read32(8)!=PARAMS||read32(n-4)!=hash(n))return 0;
+ unsigned fx=n==LEGACY?12+PARAMS:FX_AT;
+ for(unsigned i=0;i<PARAMS;i++){float v=decode(i,n);if(!(v>=me_params[i].lo&&v<=me_params[i].hi))return 0;}
+ for(unsigned i=0;i<7;i++){int v=fx_value(i,fx);if(v<(i==5?-64:0)||v>(i==5?63:127))return 0;}
+ if(read32(fx+8)>=(1u<<SD_KINDS)||data[fx+7]>1)return 0;
+ if(n==PAYLOAD){
+  for(unsigned i=0;i<4;i++)if(!device_valid(i,data[DEV_AT+i]))return 0;
+  for(unsigned i=0;i<14;i++)if(!device_valid(68+i,data[DEV_AT+36+i]))return 0;
+ }
+ device_reset();
+ if(n==PAYLOAD){
+  for(unsigned i=0;i<4;i++)vf_set_setting(8+i,data[DEV_AT+i]);
+  for(unsigned i=0;i<64;i++)vf_set_setting(12+i,(data[DEV_AT+4+i/2]>>(4*(i%2)))&15);
+  for(unsigned i=0;i<14;i++)vf_set_setting(76+i,data[DEV_AT+36+i]);
+ }
+ for(unsigned i=0;i<PARAMS;i++)vf_set(i,decode(i,n));
+ for(unsigned i=0;i<7;i++)vf_fx_set(i,fx_value(i,fx));
+ vf_set_setting(2,read32(fx+8));vf_set_setting(3,data[fx+7]);
  return 1;
 }
 void af_patch_reset(void){selection=current=pending=slot=bytes=status=confirm=save_destination=0;request_id++;for(unsigned i=0;i<4;i++)occupancy[i]=0;}
@@ -61,9 +110,10 @@ int af_patch_complete(unsigned id,int success,unsigned n){
  status=op==AF_PATCH_SAVE?AF_PATCH_SAVED:AF_PATCH_LOADED;
  int clean=1;
  if(op==AF_PATCH_SAVE){
-  for(unsigned i=0;i<PARAMS;i++)if(vf_get(i)!=decode(i))clean=0;
-  for(unsigned i=0;i<7;i++)if(vf_fx_get(i)!=fx_value(i))clean=0;
-  if(vf_setting(2)!=read32(MASK_AT))clean=0;
+  for(unsigned i=0;i<PARAMS;i++)if(vf_get(i)!=decode(i,PAYLOAD))clean=0;
+  for(unsigned i=0;i<7;i++)if(vf_fx_get(i)!=fx_value(i,FX_AT))clean=0;
+  for(unsigned i=0;i<50;i++)if(packed(i)!=data[DEV_AT+i])clean=0;
+  if(vf_setting(3)!=data[FX_AT+7]||vf_setting(2)!=read32(MASK_AT))clean=0;
  }
  af_patch_sound_loaded(current,clean);return 1;
 }

@@ -4,7 +4,7 @@
 
 USB-MIDI moves from endpoint 1 to bulk endpoint 4 (0x84 / 0x04), the layout M-VAVE's
 stock firmware uses. On endpoint 1 nothing the keyboard sent ever reached the computer
-(see [animate-firmware/docs/USB_MIDI_OUT_INVESTIGATION.md](../../animate-firmware/docs/USB_MIDI_OUT_INVESTIGATION.md));
+(see [Animate USB MIDI investigation](https://github.com/MMI-Studios/tlbx1-animate-smk37/blob/9dffe1b176f1a22e2e00da14377b0fd5c2a80dfe/docs/USB_MIDI_OUT_INVESTIGATION.md));
 the same change in Animate's MIDI-only diagnostic BUILD 3H fixed it on the owner's
 SMK-37 Pro. With it, keys and controls reach a DAW, the updater's identity check
 answers, and **Back up saved data** / **Restore** (BUILD 7) can work. USB audio Out/In
@@ -31,7 +31,7 @@ to this updater page. About → BUILD 7 shows it is installed. Reproducible; tes
 flash). Owner hardware test 2026-12-16: installs and runs, but **Back up saved data**
 fails: the keyboard never answers over USB (all storage probes time out), the same
 keyboard -> PC USB MIDI fault as in
-[animate-firmware/docs/USB_MIDI_OUT_INVESTIGATION.md](../../animate-firmware/docs/USB_MIDI_OUT_INVESTIGATION.md).
+[Animate USB MIDI investigation](https://github.com/MMI-Studios/tlbx1-animate-smk37/blob/9dffe1b176f1a22e2e00da14377b0fd5c2a80dfe/docs/USB_MIDI_OUT_INVESTIGATION.md).
 Restore is untested for the same reason. Until that is fixed, installing another
 firmware may lose saved data.
 

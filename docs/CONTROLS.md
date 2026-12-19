@@ -3,6 +3,27 @@
 Common navigation, effects and physical LEDs follow Animate, Void-Seed, FMMI and
 MonoMI (see ../../CONTROL_CONTRACT.md).
 
+## Devices
+
+Press FX to return to the original effects. Left and Right cycle between
+Effects, G8, Granulator and Grain Bus. Device edits are live during playback.
+
+| Page | Controls |
+|---|---|
+| GLOBE → Audio | K3 grain budget (8, 12, 16 or 24, default 12), K4 G8 position (PRE or POST FX) |
+| G8 (Shift + FX) | K1 enable, K2 gate steps per sixteenth (1, 2, 4, 8, 16), K3 smoothing (0–100 ms), K4 select step, K5 amplitude (0–15), K6 page |
+| G8 pads | Toggle the selected page’s 16 steps. Shift + arrows also changes page. K4 selects a step without toggling it. |
+| Granulator | K1 enable, K2 dry/wet, K3 rate (1–64 Hz), K4 size (8–450 ms), K5 pitch (±36 semitones), K6 contour, K7 spray, K8 freeze |
+| Grain Bus | K1 timing jitter, K2 size variation, K3 stereo width, K4 feedback, K5 read position (0 is newest), K6 reverse |
+
+SynDRM captures about 372 ms of the mono mix of all fourteen lanes and returns stereo grains.
+Freeze holds that buffer. When recalled on an empty buffer, it captures the
+first loop of new sound. Bypassing the Granulator clears the capture.
+Full wet keeps feeding the buffer. Reducing the budget lets active grains finish.
+G8 gates the blend before FX in PRE, or the complete mix in POST. Delay
+and reverb continue internally while POST is closed. Both devices start
+bypassed on older sounds. Lane locks remain per hit. Device settings apply to the whole kit.
+
 ## Lanes
 
 | Lane | Sound | Voice knobs (K1–K5) |

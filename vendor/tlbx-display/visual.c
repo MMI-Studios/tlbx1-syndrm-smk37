@@ -57,7 +57,19 @@ void tlbx_visual_prepare(unsigned mode){
   VIS_BARRIER();if(n==vis.count){stable=1;break;}
  }
  if(!stable)return;
- for(unsigned i=0;i<128;i++){unsigned p=(VIS_N-256+i*2)*2;vis.points[i*2]=vis_sample(vis.snapshot[p]);vis.points[i*2+1]=vis_sample(vis.snapshot[p+1]);}
+ /* Zoom only the vectorscope. One gain preserves stereo balance and
+  * caps magnification at 16x so near-silence stays near the center. */
+ float gain=1;
+ if(mode==2){
+  float peak=.85f/16;
+  for(unsigned p=(VIS_N-256)*2;p<VIS_N*2;p+=4){
+   float l=vis_abs(vis.snapshot[p]),r=vis_abs(vis.snapshot[p+1]);
+   if(l>peak)peak=l;
+   if(r>peak)peak=r;
+  }
+  if(peak<.85f)gain=.85f/peak;
+ }
+ for(unsigned i=0;i<128;i++){unsigned p=(VIS_N-256+i*2)*2;vis.points[i*2]=vis_sample(vis.snapshot[p]*gain);vis.points[i*2+1]=vis_sample(vis.snapshot[p+1]*gain);}
  if(mode!=1||vis.analyzed==n)return;
  vis.analyzed=n;
  /* Hann window; iterative radix-two FFT, fixed 1024-sample mono spectrum.

@@ -1,5 +1,15 @@
 # SynDRM implementation scope
 
+## SynDRM devices (2026-12-17)
+
+Granulator and G8 process the combined drum and sample lanes. Native, storage,
+WASM, 14-lane playback with 24 grains, updater checks and offline SMK packaging
+passed. The owner reported intermittent strain even at eight grains. Optimized
+active slot iteration and pan gains. Native checks, live budget changes in WASM,
+SMK build and repackaging passed. The owner confirmed improved Granulator
+performance and a manual hardware pass. Kit recall and G8 PRE/POST routing
+remain unconfirmed separately. Older firmware cannot read newly saved kits.
+
 ## Implemented (0.1, 2026-12-13)
 
 - C port of the desktop SynDRM voices (`crates/tlbx1-engines/src/syndrm.rs` and the

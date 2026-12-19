@@ -2,16 +2,18 @@
 <style>body{background:#101018;color:#eee;font:16px system-ui;max-width:800px;margin:40px auto;padding:20px}button,input,select{font:inherit;margin:12px;padding:10px}pre{white-space:pre-wrap}a{color:#adbdff}details{margin:16px 0;padding:8px 12px;border:1px solid #333}summary{cursor:pointer}</style>
 <h1>Install SynDRM 986 from custom SMK firmware</h1>
 <p>For your SMK-37 Pro running our SMK-37 / ota-SMK-37 custom firmware. Close M-UPGRADE and other MIDI apps, and use only one browser window with this page. Keep USB and power connected. Opening this page does not access the device.</p>
-<h2>Before you install: back up what's saved on the keyboard</h2>
-<p>Installing firmware can replace the keyboard's saved data (user patches and settings), and another firmware's data is only kept by its own slice of flash. <strong>Back up saved data</strong> reads whatever the running TLBX-1 firmware has saved (Animate, Void-Seed, FMMI, MonoMI or SynDRM) and downloads it as a file, checked against the keyboard. It reads only; nothing is written. Keep the file to restore later.</p>
+<p><strong>Switching instruments erases uploaded samples, tape audio, wavetables, patches and settings, including older instrument banks. Patch backups exclude audio. Export your audio separately in Library Manager before switching or migrating. Back up each instrument you want to keep before switching. Compatible updates keep the current bank. Older RAM-only Tape-Deck and HexR builds cannot export saves.</strong></p>
 <button id="backup-saved" disabled>Back up saved data</button>
 <p>1. Select <strong>syndrm-update.bin</strong> from syndrm-firmware/build/smk. Raw applications and .fwsc files are rejected.</p>
 <input id="file" type="file" accept=".bin" disabled>
-<p>2. <label><input id="confirm" type="checkbox">I have backed up what I need and want to replace the application with this SynDRM build.</label></p>
+<p>2. <label><input id="confirm" type="checkbox">I have backed up my work and understand that switching instruments erases all saved banks and user audio.</label></p>
 <p>3. Start the device updater. The page finds your SMK's MIDI output (<strong>TLBX-1 … SMK37</strong>, older <strong>Melodee</strong> or <strong>SMK-37</strong>) and switches the keyboard to its built-in updater, or checks the updater if it is already running. This stops sound and loses unsaved edits, but does not program firmware.</p>
 <button id="loader" disabled>Start device updater</button>
 <p>4. Install. Programming verifies the application before restarting. Interrupted programming may require hardware recovery. Do not disconnect during transfer.</p>
 <button id="install" disabled>Install / resume SynDRM 986</button>
+<p>After restarting, finish storage setup with just one SMK connected. If updating the same instrument from an older dedicated bank, choose migration. Compatible shared banks are kept automatically.</p>
+<button id="finish-bank" disabled>Finish storage setup</button>
+<button id="migrate-bank" disabled>Move my legacy bank</button>
 <h2>After installing: restore SynDRM saved data</h2>
 <p>With SynDRM running, choose a SynDRM backup file made by this page. It replaces <strong>all</strong> SynDRM user patches and settings on the keyboard. Backups from other firmwares are refused, and the keyboard checks every sector before and after writing it. Sound pauses while it writes; keep USB connected until it finishes. A backup can also move your patches to another SMK-37.</p>
 <input id="restore-file" type="file" accept=".bin" disabled>
@@ -23,4 +25,4 @@
 <p><strong>Check the running firmware without stopping sound</strong> (diagnostic). Some Windows PCs never deliver the running firmware's reply after a power-on; that does not affect the device updater.</p>
 <button id="check" disabled>Connect and check</button>
 </details>
-<pre id="status" role="status">Loading generated release metadata…</pre><p><a href="./">Simulator</a></p><script type="module" src="update.js?v=restore2"></script></html>
+<pre id="status" role="status">Loading generated release metadata…</pre><p><a href="./">Simulator</a></p><script type="module" src="update.js?v=shared1"></script></html>
