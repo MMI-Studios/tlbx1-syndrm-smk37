@@ -1,12 +1,14 @@
 # TLBX SynDRM for SMK-37 Pro
 
-![Static Badge](https://img.shields.io/badge/Version-0.3.0-orange)
+![Static Badge](https://img.shields.io/badge/Version-0.3.1-orange)
 
 ## Switching SMK instruments
 
 Library Manager transfers individual user patches to and from keyboard slots over USB MIDI. Keep audio separately. Hardware sounds 1–16 accept user overrides of 2–4096 mono signed 8-bit frames at 11,025 Hz. U01–U16 identify replacements in every kit and step lock using those sounds. Deleting an override restores its built-in sound.
 
-The seven instruments share one hardware bank. Back up each older instrument you want to keep while it is running, before the first switch. Confirming storage setup for a different instrument erases previous patches and settings. Compatible updates keep the active bank. Use the [updater](web/update.html) with one keyboard connected. If the port returns late, select **Finish storage setup** after restart. Restore a matching backup and power cycle to reload settings. Browser projects stay on the computer. For a same-instrument upgrade from dedicated storage, use **Move my legacy bank** to preserve that instrument and erase other banks.
+All seven instruments share one hardware bank. Compatible updates preserve it. Before switching or migrating, use **Back up saved data** with the original firmware running. A `-complete-` file includes all persistent user audio for Animate, SynDRM, HexR or Tape-Deck. Other instruments save patches and settings only. Unsaved edits, live Tape-Deck recordings and browser projects are excluded. Confirming a switch erases previous banks, settings and user audio.
+
+Use the [updater](web/update.html) with one keyboard connected. After restart, use **Finish storage setup** if needed. Restore a matching backup with the updated browser and firmware. The updater checks the file and restores the bank, then restores and verifies audio in the original slots. Empty slots in a complete backup clear the corresponding overrides. Older patch-only files leave audio untouched. If interrupted, keep the file and retry the full restore. Restart to reload settings.
 
 A standalone fourteen-lane drum machine adapted from desktop TLBX-1 SynDRM, with locally owned SMK platform sources and the shared firmware controls.
 

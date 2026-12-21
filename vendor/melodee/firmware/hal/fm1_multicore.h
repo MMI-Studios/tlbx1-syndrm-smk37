@@ -24,7 +24,8 @@ static inline __attribute__((always_inline)) void fm1_aw_store(volatile uint32_t
 static inline __attribute__((always_inline)) uint32_t fm1_aw_ticks(void) { return FM1_T4_CNT; }
 #define AW_TICKS() fm1_aw_ticks()
 #define AW_TIMEOUT_TICKS (10000u * FM1_TICKS_PER_US)
-#define AW_HOLD() fm1_core1_stop()
+static inline void fm1_core1_bar_set(void);
+#define AW_HOLD() do { fm1_core1_bar_set(); fm1_core1_stop(); } while (0)
 #define AW_FAULTS() fm1_core1_fault.count
 #if MELODEE_CORE1_TEST
 static int core1_test_count_only;            /* editor command 79 mode 7: count misreads, keep CPU1 */

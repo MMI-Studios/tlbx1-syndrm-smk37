@@ -6,7 +6,7 @@ export function patchStore(name){
   const r=indexedDB.open(name,1);
   r.onupgradeneeded=()=>r.result.createObjectStore('patches');
   r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);
- }));
+ })).catch(error=>{opened=undefined;throw error;});
  async function transact(mode,action){
   const database=await db();
   return new Promise((resolve,reject)=>{

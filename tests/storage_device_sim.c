@@ -21,8 +21,29 @@ static unsigned af_patch_pending(void){return 0;}static void af_patch_slots_bank
 static void af_store_pause(void){paused=1;}static void af_store_resume(void){paused=0;}
 static uint32_t fm1_ticks(void){return 4321;}static void ota_frame_done(void){}
 static int ota_wire_send(const uint8_t*p,unsigned n){assert(n<=sizeof reply);memcpy(reply,p,n);reply_n=n;replied=1;return 0;}
+#ifdef AF_AUDIO_STORE
+static uint8_t audio_memory[0xfe000-0xc2000];
+void af_audio_load(unsigned slot,unsigned bytes){(void)slot;(void)bytes;}
+static int audio_read_sim(void*u,uint32_t a,void*p,unsigned n){
+ if(a<0xc2000||a>=0xfe000)return af_flash_read(u,a,p,n);
+ assert(n<=0xfe000-a);memcpy(p,audio_memory+(a-0xc2000),n);return 0;
+}
+static int af_flash_erase(void*u,uint32_t a){
+ (void)u;assert(paused&&af_store_claiming==3&&a>=0xc2000&&a<=0xfd000&&!(a%4096));
+ memset(audio_memory+(a-0xc2000),255,4096);return 0;
+}
+static int af_flash_program(void*u,uint32_t a,const void*p,unsigned n){
+ (void)u;assert(paused&&af_store_claiming==3&&a>=0xc2000&&a<0xfe000&&n<=0xfe000-a&&n<=256-a%256);
+ memcpy(audio_memory+(a-0xc2000),p,n);return 0;
+}
+#define af_flash_read audio_read_sim
+#endif
 #include "storage_protocol.h"
+#undef af_flash_read
 int main(int argc,char**argv){
+#ifdef AF_AUDIO_STORE
+ memset(audio_memory,255,sizeof audio_memory);
+#endif
  assert(argc==3);memset(memory,0x5a,sizeof memory);af_store=(af_storage){0,af_flash_read,erase,program,(uint32_t)strtoul(argv[1],0,0),0};
  paused=1;af_store_claiming=1;assert(af_storage_initialize(&af_store,af_store.unit)==0);
  if(!strcmp(argv[2],"patches")){uint8_t patch[AF_STORE_PATCH_MAX];for(unsigned slot=0;slot<64;slot+=3){for(unsigned i=0;i<sizeof patch;i++)patch[i]=(uint8_t)(slot*13+i);assert(af_storage_patch_save(&af_store,slot,patch,sizeof patch)==0);}}

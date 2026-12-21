@@ -124,7 +124,14 @@ static void af_board_draw(void){
 
 
 /* TIMER5 owns USB polling; never enter the SIE again from the editor loop. */
-static uint32_t ota_now_ms(void){return fm1_ticks()/24000u;}
+static uint32_t ota_now_ms(void){
+ static uint32_t previous,ms,remainder;
+ uint32_t now=fm1_ticks(),delta=now-previous;
+ previous=now;
+ ms+=delta/24000u;remainder+=delta%24000u;
+ if(remainder>=24000u){remainder-=24000u;ms++;}
+ return ms;
+}
 static void ota_idle(void){fm1_wdt_feed();}
 static int af_store_sysex(const uint8_t*,unsigned);
 static void af_usb_service(void){
@@ -172,7 +179,17 @@ static void smk37_scanner_body(void)
     if (!(SMK37_SCAN_CON & 0x8000u)) return;
     unsigned analog_index = smk37_adc.scan.index;
     int analog_result = smk37_adc_spi_done(&smk37_adc);
-    if (analog_result < 0) smk37_analog_failed = 1;
+    if (analog_result < 0) {
+        smk37_analog_failed = 1;
+        for(unsigned pad=0;pad<16;pad++){
+            smk37_pad_state[pad]=(smk37_pad_state_t){0};
+            smk37_events_push(&smk37_pad_events,pad,0);
+        }
+        /* Next scan retries the pending mux channel after ADC reset. */
+        smk37_adc.waits=0;
+        smk37_adc.enabled=1;
+    }
+    if (analog_result > 0) smk37_analog_failed = 0;
     if (analog_result > 0) {
         uint16_t raw = smk37_adc.scan.raw[analog_index];
         if(analog_index==22){
@@ -227,7 +244,13 @@ void smk37_scanner_irq(void){uint32_t begin=fm1_ticks();smk37_scanner_body();af_
 static void smk37_consume_keys(void){
     smk37_event_t e;
     if(smk37_key_events.overflow||smk37_pad_events.overflow||smk37_button_events.overflow){
-        fm1_irq_off();smk37_events_discard(&smk37_key_events);smk37_events_discard(&smk37_pad_events);smk37_events_discard(&smk37_button_events);fm1_irq_on();af_board_release();}
+        fm1_irq_off();smk37_events_discard(&smk37_key_events);smk37_events_discard(&smk37_pad_events);smk37_events_discard(&smk37_button_events);fm1_irq_on();
+        extern void af_reset_controls(void);
+        for(unsigned id=0;id<37;id++)af_midi_out_key(id,0);
+        if(smk_sustain)af_board_event(6,0,0);
+        af_reset_controls();
+        af_board_release();
+    }
     for(unsigned n=0;n<18&&smk37_events_pop(&smk37_button_events,&e);n++)af_board_event(0,e.key,e.duration);
     for(unsigned n=0;n<SMK37_EVENTS&&smk37_events_pop(&smk37_pad_events,&e);n++)af_board_event(3,e.key,e.duration);
     for(unsigned n=0;n<SMK37_EVENTS&&smk37_events_pop(&smk37_key_events,&e);n++)af_board_event(2,e.key,smk37_key_velocity(e.duration,smk37_frame_ticks,0));
@@ -507,6 +530,7 @@ void smk37_cstart(const uint32_t *boot_parameters)
         remainder += now - last;
         last = now;
         while (remainder >= 24000u) { ++fm1_ms; remainder -= 24000u; }
+        smk_boot_ms = fm1_ms;
         fm1_wdt_feed();
 #if !FELUCCA_UAC
         usb_poll();

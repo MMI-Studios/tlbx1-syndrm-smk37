@@ -49,8 +49,11 @@ For reference, 228 KiB of 4-bit ADPCM holds about 21 s at 22,050 Hz or 42 s at
 
 The shared storage policy lets firmware write only 0x9d000–0xc0000 and
 0xc2000–0xff000 (384 KiB; 0xc0000–0xc2000 holds calibration, 0xff000 the device
-key). Each firmware keeps its own patch area so switching firmware never erases
-another instrument's patches:
+key). Current SynDRM uses 0x9d000–0xa5000 for patches and 0xfe000 for its marker.
+Confirming an instrument switch replaces the shared bank and erases user audio.
+Make a complete backup before switching or migrating. Legacy patch-only files exclude samples.
+
+### Legacy areas for migration only
 
 | Firmware | Patch area | Marker sector | Total |
 | --- | --- | --- | ---: |
@@ -59,7 +62,6 @@ another instrument's patches:
 | FMMI | 0xd2000–0xe2000 | 0xf3000 | 68 KiB |
 | MonoMI | 0xe2000–0xf2000 | 0xf4000 | 68 KiB |
 | SynDRM | 0xf5000–0xfd000 | 0xfd000 | 36 KiB |
-| **Free** | **0xbd000–0xc0000** | | **12 KiB** |
 
 SynDRM fits its 64 user patches into 36 KiB by storing each patch in 232 bytes
 (packed lane fields and device settings) and sixteen patches per A/B sector pair.
@@ -74,7 +76,9 @@ on all lanes, the sample slots and each voice's ADPCM decoder use the difference
 resource area (189,760 bytes) hold the effect buffers. Samples
 therefore need to play straight from flash rather than being copied to RAM.
 
-## Options for user-loadable samples
+## Historical sample storage options (BUILD 5)
+
+Current firmware supports user overrides for sounds 1–16 through Library Manager.
 
 1. **Built-in kits only** (done in BUILD 4): sample data generated into the
    firmware image. No new write paths; changing kits means a firmware update.
@@ -87,5 +91,5 @@ therefore need to play straight from flash rather than being copied to RAM.
 3. **Rebalance the shared data area**: for example shrink Animate's 132 KiB patch
    area. This changes another firmware's storage layout and needs a migration.
 
-Option 1 is implemented. Reading samples from USB storage, discussed separately,
+BUILD 5 implemented option 1. Reading samples from USB storage, discussed separately,
 would avoid these limits.
