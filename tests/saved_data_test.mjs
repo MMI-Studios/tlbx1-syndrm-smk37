@@ -52,4 +52,4 @@ const bad=backup.data.slice();bad[BACKUP_BYTES-4096+20]^=1; // marker header CRC
 await assert.rejects(client.restore(bad),/not for this firmware, or it is damaged/);
 for(const [slot,bytes] of expected)assert.equal(await b.load(slot),bytes,`slot ${slot} after refused restores`);
 assert.equal(await b.close(),0);
-console.log('PASS saved data: backup names its firmware, marker-first restore onto another keyboard, foreign and damaged backups refused with nothing written');
+console.log('PASS saved data: backup names its firmware, restore onto another keyboard, foreign and damaged backups refused with nothing written');

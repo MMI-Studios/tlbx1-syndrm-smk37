@@ -72,6 +72,7 @@ static void lock_clear_step(unsigned s,unsigned l){for(unsigned i=lock_count;i--
 static void lock_clear_all(void){lock_count=0;for(unsigned l=0;l<SD_LANES;l++)for(unsigned i=0;i<SD_STEPS/8;i++)lock_bits[l][i]=0;}
 
 void af_init(void){budget=12;devices_reset();fe_init(&engine);vf_fx_init();for(unsigned l=0;l<SD_LANES;l++)for(unsigned i=0;i<SD_STEPS;i++)steps[l][i]=0;lock_clear_all();release_off=0;mask=MASK_DEFAULT;view=V_HOME;bank=page=shift=buttons=pads=playing=position=elapsed=lane=global=visual=preset=loaded=dirty=flash=0;octave=0;tempo=120;master=90;editpad=16;af_visual_reset();af_patch_reset();kit_apply(0);}
+void af_reset_controls(void){shift=buttons=pads=0;editpad=16;}
 void af_release(void){gr_reset();playing=0;fe_release(&engine);}
 void af_key(unsigned n,unsigned v){if(n>=128||!v)return;int note=(int)n+octave*12;hit(note_lane(note),v);}
 /* USB MIDI device settings (Global MIDI page; not saved, defaults at power-on):

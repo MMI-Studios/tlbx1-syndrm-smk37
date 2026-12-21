@@ -67,6 +67,9 @@ RAMINL void fl_cs(int high)
     if (high) PORTD_OUT |= 1u; else PORTD_OUT &= ~1u;
     fl_delay(10);
 }
+/* Flash transactions run with interrupts masked. Preserve any failed
+ * byte across later successful status reads until XIP has been restored. */
+static volatile unsigned fl_io_failed;
 RAMINL int fl_spi_wait(void)
 {
     uint32_t n = 50000000u;
@@ -74,6 +77,7 @@ RAMINL int fl_spi_wait(void)
     while (!(SPI0_CON & 0x8000u))
         if (--n == 0) break;
     SPI0_CON |= 0x4000u;
+    if (!n) fl_io_failed=1;
     return n ? 0 : -1;
 }
 RAMINL void fl_tx(uint8_t b)
@@ -98,6 +102,7 @@ RAMINL void fl_wren(void) { fl_cs(0); fl_tx(0x06); fl_cs(1); }
 RAMINL int fl_enter(fl_saved_t *s)
 {
     uint32_t mode;
+    fl_io_failed=0;
     fl_cache_idle();
     s->sfc_con = SFC_CON;
     s->spi_con = SPI0_CON;
@@ -153,7 +158,7 @@ static RAMFN uint32_t fl_jedec_ram(void)                 /* expect 0x856014 */
     id = (uint32_t)fl_rx() << 16; id |= (uint32_t)fl_rx() << 8; id |= fl_rx();
     fl_cs(1);
     fl_exit(&s);
-    return id;
+    return fl_io_failed ? 0 : id;
 }
 
 static RAMFN uint32_t fl_status_ram(void)                /* SR1 | SR2 << 8 */
@@ -162,7 +167,7 @@ static RAMFN uint32_t fl_status_ram(void)                /* SR1 | SR2 << 8 */
     if (fl_enter(&s)) return 0xFFFFFFFFu;
     v = fl_rdsr(0x05) | ((uint32_t)fl_rdsr(0x35) << 8);
     fl_exit(&s);
-    return v;
+    return fl_io_failed ? 0xFFFFFFFFu : v;
 }
 
 static RAMFN int fl_erase4k_ram(uint32_t off, uint32_t *took_us)
@@ -179,7 +184,7 @@ static RAMFN int fl_erase4k_ram(uint32_t off, uint32_t *took_us)
         rc = fl_wait_ready(500000u, took_us);     /* generic NOR max 400 ms */
     }
     fl_exit(&s);
-    return rc;
+    return fl_io_failed ? -4 : rc;
 }
 
 static RAMFN int fl_prog_ram(uint32_t off, const uint8_t *src, uint32_t n, uint32_t *took_us)
@@ -198,7 +203,7 @@ static RAMFN int fl_prog_ram(uint32_t off, const uint8_t *src, uint32_t n, uint3
         rc = fl_wait_ready(10000u, took_us);      /* generic NOR max 3 ms */
     }
     fl_exit(&s);
-    return rc;
+    return fl_io_failed ? -4 : rc;
 }
 
 static RAMFN int fl_read_ram(uint32_t off, uint8_t *dst, uint32_t n)   /* 0x0B fast read */
@@ -206,10 +211,10 @@ static RAMFN int fl_read_ram(uint32_t off, uint8_t *dst, uint32_t n)   /* 0x0B f
     fl_saved_t s; uint32_t i;
     if (fl_enter(&s)) return -2;
     fl_cs(0); fl_tx(0x0B); fl_addr(off); fl_tx(0xFF);
-    for (i = 0; i < n; i++) dst[i] = fl_rx();
+    for (i = 0; i < n && !fl_io_failed; i++) dst[i] = fl_rx();
     fl_cs(1);
     fl_exit(&s);
-    return 0;
+    return fl_io_failed ? -4 : 0;
 }
 
 /* ---- XIP side (normal .text) ---- */

@@ -20,7 +20,8 @@ static int smku_fetch(unsigned sector){
     return (smku_crc(smku_sector,4096,~0u)^~0u)==smku_rd(smku_header+128+sector*4)?0:-2;
 }
 static __attribute__((noinline)) int smku_session(void){
-    smku_write_started=0;smku_observed_id=smku_flash_id();
+    /* The RAM loader survives retries. Keep prior writes visible until reboot. */
+    smku_observed_id=smku_flash_id();
     if(!smku_flash_supported(smku_observed_id))return -14;
     for(unsigned k=0;k<SMKU_HEADER;k+=512)if(smku_read(k,smku_header+k,512))return -1;
     int ok=1;

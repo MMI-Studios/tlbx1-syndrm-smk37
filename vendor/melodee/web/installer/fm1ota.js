@@ -138,11 +138,22 @@ export class Updater {
       if (!this.portPattern.test(input.name || "")) continue;
       const output = outs.find((o) => o.name === input.name && o.state !== "disconnected");
       if (!output) continue;
-      try { await input.open(); await output.open(); } catch (_) { continue; }
-      const link = new Link(input, output);
-      const id = await handshake(link, 2);
-      if (id && (!filter || filter(id))) return { link, id, name: input.name };
-      link.close();
+      const owned = [input, output].filter(p => p.connection !== "open");
+      const release = () => Promise.allSettled(owned.map(async p => p.close()));
+      let link, matched = false;
+      try {
+        try { await input.open(); await output.open(); } catch (_) { continue; }
+        link = new Link(input, output);
+        const detach = link.close.bind(link);
+        link.close = () => { detach(); return release(); };
+        const id = await handshake(link, 2);
+        if (id && (!filter || filter(id))) {
+          matched = true;
+          return { link, id, name: input.name };
+        }
+      } finally {
+        if (!matched) await (link ? link.close() : release());
+      }
     }
     return null;
   }
@@ -249,7 +260,7 @@ export class Updater {
       if (!r) continue;
       last = Date.now();
       if (r.addr === 0xE0000000 || r.addr === 0xF0000000) {
-        link.send(response(r.addr, [...new TextEncoder().encode("success"), 0]));
+        if (!link.send(response(r.addr, [...new TextEncoder().encode("success"), 0]))) return { served, finished: false, lost: true };
         if (r.addr === finishAddr) {
           reportProgress({phase:writing?'reboot':'loader'});
           return { served, finished: true };
@@ -277,8 +288,8 @@ export class Updater {
     step("start", dev.id.text);
     dev.link.send(UPGRADE);
     await sleep(2000);
-    const s1 = await this.serve(dev.link, image, 0xE0000000, 8000, (n) => step("verify", n));
-    dev.link.close();
+    let s1;
+    try { s1 = await this.serve(dev.link, image, 0xE0000000, 8000, (n) => step("verify", n)); } finally { await dev.link.close(); }
     if (!s1.finished) throw fail(s1.lost ? "lost" : "stopped", `the device ${s1.lost ? "was disconnected" : "stopped"} after ${s1.served} requests: nothing was written`);
     step("loader");
     await sleep(3000);
@@ -300,9 +311,7 @@ export class Updater {
   async write(ota, image, step) {
     ota.link.send(UPGRADE);
     await sleep(2000);
-    const s2 = await this.serve(ota.link, image, 0xF0000000, 180000, (n) => step("write", n));
-    ota.link.close();
-    return s2;
+    try { return await this.serve(ota.link, image, 0xF0000000, 180000, (n) => step("write", n)); } finally { await ota.link.close(); }
   }
 
   // resume: the device is already in update mode (loader) -> true when the write finished

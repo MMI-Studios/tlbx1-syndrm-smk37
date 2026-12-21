@@ -30,7 +30,7 @@
 
 static uint32_t fm1_p33_timeouts;
 
-static uint8_t fm1__p33_xfer(uint8_t b)
+static int fm1__p33_xfer(uint8_t b)
 {
     uint32_t n = 100000u;
     FM1_P33_DAT = b;
@@ -39,7 +39,7 @@ static uint8_t fm1__p33_xfer(uint8_t b)
     while (FM1_P33_CON & (1u << 1))
         if (--n == 0) {
             fm1_p33_timeouts++;
-            break;
+            return -1;
         }
     return (uint8_t)FM1_P33_DAT;
 }
@@ -57,9 +57,9 @@ static void fm1__p33_cs(uint32_t a)
 static void fm1__p33_op(uint32_t op, uint32_t a, uint8_t d)   /* 0 wr, 1 or, 2 and, 3 xor */
 {
     fm1__p33_cs(a);
-    fm1__p33_xfer((uint8_t)((op << 5) | ((a >> 8) & 3u)));
-    fm1__p33_xfer((uint8_t)a);
-    fm1__p33_xfer(d);
+    if (fm1__p33_xfer((uint8_t)((op << 5) | ((a >> 8) & 3u))) >= 0 &&
+        fm1__p33_xfer((uint8_t)a) >= 0)
+        (void)fm1__p33_xfer(d);
     FM1_P33_CON &= ~((1u << 0) | (1u << 8));
 }
 
@@ -67,9 +67,10 @@ static uint8_t fm1_p33_read(uint32_t a)
 {
     uint8_t v;
     fm1__p33_cs(a);
-    fm1__p33_xfer((uint8_t)(0x80u | ((a >> 8) & 3u)));
-    fm1__p33_xfer((uint8_t)a);
-    v = fm1__p33_xfer(0x5E);
+    v = 0xff;
+    if (fm1__p33_xfer((uint8_t)(0x80u | ((a >> 8) & 3u))) >= 0 &&
+        fm1__p33_xfer((uint8_t)a) >= 0)
+        v = (uint8_t)fm1__p33_xfer(0x5E);
     FM1_P33_CON &= ~((1u << 0) | (1u << 8));
     return v;
 }

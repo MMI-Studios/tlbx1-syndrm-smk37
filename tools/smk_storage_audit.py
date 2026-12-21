@@ -14,11 +14,16 @@ def audit_ram(symbols, disassembly):
         row=symbol(name);addr=int(row[0],16);size=int(row[-2],16)
         if '.ram_text' not in row or not size or not lo<=addr<addr+size<=hi:
             raise ValueError('Flash routine outside RAM text: '+name)
+    covered=set()
     instructions=0
     for line in disassembly.splitlines():
         match=re.match(r'^\s*([0-9a-f]+):\s+(?:[0-9a-f]{2}\s+)+(.+)$',line)
         if not match: continue
         instructions+=1;address=int(match[1],16);asm=match[2]
+        if not asm.strip() or 'unknown' in asm or asm.lstrip().startswith('.'):
+            raise ValueError('Undecoded RAM instruction: '+line)
+        width=len(line.split(':',1)[1].split()[:-len(asm.split())])
+        covered.update(range(address,address+width))
         if not lo<=address<hi: raise ValueError('Unexpected RAM instruction address')
         # These routines are deliberately leaf functions: no libc, indirect calls,
         # or branches outside the copied RAM section while XIP is unavailable.
@@ -27,6 +32,11 @@ def audit_ram(symbols, disassembly):
             target=re.search(r':\s*([0-9a-f]+)\s*>',asm)
             if not target or not lo<=int(target[1],16)<hi: raise ValueError('Unbounded RAM branch: '+line)
     if instructions<100: raise ValueError('RAM disassembly missing or incomplete')
+    for name in required:
+        row=symbol(name)
+        start,size=int(row[0],16),int(row[-2],16)
+        if not covered.issuperset(range(start,start+size)):
+            raise ValueError('Incomplete RAM disassembly for '+name)
     return {'ram_start':hex(lo),'ram_end':hex(hi),'leaf_flash_routines':required,'instructions_checked':instructions}
 
 def audit_storage(root,out,symbols,disassembly):
