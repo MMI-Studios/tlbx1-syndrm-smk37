@@ -103,6 +103,8 @@ static void fm1_irq_enable_all(void)
  * then held CPU1 before the reset. Now CPU1 records it and holds itself. */
 static struct { volatile uint32_t count; uint32_t echoes, cpu, dbg, emu, pc, rets; } fm1_core1_fault;
 
+static volatile uint32_t smk_boot_ms;
+static volatile unsigned fm1_echo_pending;
 static int fm1_core1_fault_c(const uint32_t *f)   /* 1: handled, CPU0 resumes */
 {
 #if MELODEE_DUAL_CORE
@@ -113,8 +115,9 @@ static int fm1_core1_fault_c(const uint32_t *f)   /* 1: handled, CPU0 resumes */
      * genuine CPU0 exception with DBG_MSG clear that lands in that window is
      * resumed once; it faults again and is reported then. */
     if (!cpu && !(dbg & FM1_DBG_C1)) {
-        if (fm1_core1_fault.echoes >= fm1_core1_fault.count)
+        if (!fm1_echo_pending)
             return 0;                               /* else CPU0's own */
+        fm1_echo_pending = 0;
         fm1_core1_fault.echoes++;
         return 1;
     }
@@ -122,6 +125,7 @@ static int fm1_core1_fault_c(const uint32_t *f)   /* 1: handled, CPU0 resumes */
         return 0;                                   /* a hold that did not take */
     if (!cpu)
         fm1_core1_stop();
+    fm1_echo_pending = cpu != 0;
     fm1_core1_fault.cpu = cpu;
     fm1_core1_fault.dbg = dbg;
     fm1_core1_fault.emu = *(volatile uint32_t *)(cpu ? 0x1EEF2D4u : 0x1EEF0D4u);   /* the faulting core's EMU_MSG */
@@ -171,7 +175,7 @@ void fm1_fault_c(uint32_t *f)
     fm1_crash.sp = f[24];
     fm1_crash.psr = f[20];
     fm1_crash.icfg = f[21];
-    fm1_crash.uptime_ms = *(volatile uint32_t *)0x10804u / 24000u;   /* TIMER4 since boot */
+    fm1_crash.uptime_ms = smk_boot_ms ? smk_boot_ms : *(volatile uint32_t *)0x10804u / 24000u;
     for (i = 0; i < 4u; i++)
         fm1_crash.etm[i] = FM1_ETM_PC(i);
     fm1_crash.early = fm1_crash.uptime_ms < 3000u ? early + 1u : 0u;

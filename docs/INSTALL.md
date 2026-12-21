@@ -44,21 +44,17 @@ firmware may lose saved data.
 
 ## Back up and restore saved data
 
-The updater page's **Back up saved data** reads what the running TLBX-1 firmware has
-saved (Animate, Void-Seed, FMMI, MonoMI or SynDRM: user patches and settings) and
-downloads it as `<Firmware>-saved-<date>.bin`, checked against the keyboard. It only
-reads. Do it before installing another firmware: installs do not erase other
-firmwares' save areas today, but a firmware from another developer, or a future
-layout change, may.
+Use **Back up saved data** while the original firmware is running. Complete backups include user
+samples in their original slots. Compatible updates preserve the shared
+bank. Confirming a switch erases previous saves and user audio. Migration also
+erases other banks and user audio.
 
-**Restore** (after installing, with SynDRM running): choose a SynDRM backup, tick the
-confirmation and press **Restore to keyboard**. It replaces all SynDRM user patches and
-settings. The page refuses other firmwares' backups; the keyboard receives the
-backup's ownership sector first and refuses anything that is not a SynDRM layout
-before writing, then writes and reads back each 4 KiB sector, so an interrupted
-restore can simply be run again. Backups move between keyboards (the device ID in
-each record is rewritten). Restoring other firmwares' backups needs their own
-firmware support (planned).
+With SynDRM running, choose a SynDRM backup and confirm **Restore to keyboard**.
+Complete restores replace patches, settings and sample slots, including empty ones.
+Older patch-only files preserve samples. Use the matching updated browser and
+firmware. They check the backup first, then write and verify the sectors and
+commit ownership last. If interrupted, retry with the same file before changing
+instruments. Restart the keyboard to reload settings.
 
 ## Previous candidate 2026-12-15: SynDRM 0.1, BUILD 6
 
@@ -165,6 +161,6 @@ their `web/discovery.js` and `web/loader-entry.js` before installing SynDRM on a
 keyboard you will want to switch back. SynDRM's own updater already accepts all
 five names.
 
-User patches live in SynDRM's own area (0xf5000–0xfe000). If Save reports a
-storage error, use `/web/provision.html` to back up and initialize it; it erases
-only SynDRM's area (36 KiB backup).
+Current SynDRM protects legacy kits on first save. After backing up, use
+**Move my legacy bank** to migrate them. If migration cannot find the bank,
+stop and verify your backup before considering an empty setup.

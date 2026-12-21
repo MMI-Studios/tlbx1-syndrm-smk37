@@ -53,8 +53,12 @@ int af_audio_read(unsigned slot,unsigned offset,void *dst,unsigned n){
  if(offset>e->length||n>e->length-offset)return -1;
  return af_flash_read(0,AUDIO_BODY(e->page)+offset,dst,n);
 }
-static void audio_probe(void){
+static void audio_invalidate(void){
  audio_ready=audio_tx.active=0;
+ for(unsigned i=0;i<AUDIO_COUNT;i++)af_audio_load(i,0);
+}
+static void audio_probe(void){
+ audio_invalidate();
  if(!af_store_device||!af_store.mounted)return;
  audio_index a;
  memset(&audio_dir,0,sizeof audio_dir);
@@ -72,7 +76,12 @@ static void audio_probe(void){
  audio_ready=1;
  for(unsigned i=0;i<AUDIO_COUNT;i++){
   audio_entry *e=&audio_dir.slot[i];
-  if(e->length&&!audio_check(e->page,e->length,e->crc))af_audio_load(i,e->length);
+  if(!e->length)continue;
+  if(audio_check(e->page,e->length,e->crc)){
+   audio_invalidate();
+   return;
+  }
+  af_audio_load(i,e->length);
  }
 }
 static unsigned audio_commit(void){

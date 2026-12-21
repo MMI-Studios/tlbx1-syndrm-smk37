@@ -14,15 +14,16 @@ export async function enterSelectedLoader(access,outputId,Updater,log,{confirmed
  const family=name=>name.replace(/^\d+- /,'').replace(/ (In|Update)$/i,'').toLowerCase();
  const selected=family(port.name);
  const loaders=new Map();
- let ambiguous=false;
+ let ambiguous=false,selectedGone=false;
  // Web MIDI assigns new IDs in updater mode. Track the entire transition,
  // including competing ports that disappear before discovery finishes.
  function observe({port:p}){
+  if(p===port&&p.state==='disconnected')selectedGone=true;
   if(LOADER_PORT.test(p.name||'')){
-   if(p.state!=='connected'||port.state==='connected'||(loaders.has(p.type)&&loaders.get(p.type)!==p))ambiguous=true;
+   if(p.state!=='connected'||(loaders.has(p.type)&&loaders.get(p.type)!==p))ambiguous=true;
    loaders.set(p.type,p);
   }else if(p.type==='output'&&APP_OUTPUT.test(p.name||'')&&
-    (p===port?p.state==='connected'&&loaders.size:!peers.includes(p)||p.state!=='connected'))ambiguous=true;
+    (p===port?p.state==='connected'&&selectedGone:!peers.includes(p)||p.state!=='connected'))ambiguous=true;
  }
  await port.open();
  access.addEventListener('statechange',observe);
@@ -36,6 +37,7 @@ export async function enterSelectedLoader(access,outputId,Updater,log,{confirmed
   const dev=await new Updater(access,log).waitForAny(isLoader,30000);
   if(!dev)throw Error('The device updater did not reply. No programming started. Do not repeat installation blindly; save this log.');
   try{
+   for(let i=0;i<20&&port.state==='connected'&&!ambiguous;i++)await new Promise(resolve=>setTimeout(resolve,50));
    visibleLoader(access);
    const remaining=smkOutputs(access);
    const matches=['input','output'].every(kind=>{

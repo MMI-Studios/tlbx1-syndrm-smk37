@@ -1,3 +1,4 @@
+.sim-wheel-housing:focus-within{outline:2px solid currentColor;outline-offset:3px}
 /* SPDX-License-Identifier: GPL-3.0-only
  * Physical SMK panel geometry/finish styling adapted from Chance Roth's
  * Melodee SMK web/smk-studio.css. Controls now drive the TLBX runtime. */

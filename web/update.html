@@ -2,7 +2,7 @@
 <style>body{background:#101018;color:#eee;font:16px system-ui;max-width:800px;margin:40px auto;padding:20px}button,input,select{font:inherit;margin:12px;padding:10px}pre{white-space:pre-wrap}a{color:#adbdff}details{margin:16px 0;padding:8px 12px;border:1px solid #333}summary{cursor:pointer}</style>
 <h1>Install SynDRM 986 from custom SMK firmware</h1>
 <p>For your SMK-37 Pro running our SMK-37 / ota-SMK-37 custom firmware. Close M-UPGRADE and other MIDI apps, and use only one browser window with this page. Keep USB and power connected. Opening this page does not access the device.</p>
-<p><strong>Switching instruments erases uploaded samples, tape audio, wavetables, patches and settings, including older instrument banks. Patch backups exclude audio. Export your audio separately in Library Manager before switching or migrating. Back up each instrument you want to keep before switching. Compatible updates keep the current bank. Older RAM-only Tape-Deck and HexR builds cannot export saves.</strong></p>
+<p><strong>Switching instruments erases uploaded samples, tape audio, wavetables, patches and settings, including older instrument banks. Back up saved data includes all persistent user audio in its original slots. Unsaved edits and live Tape-Deck recordings are excluded. Back up each instrument you want to keep before switching. Compatible updates keep the current bank. Older RAM-only Tape-Deck and HexR builds cannot export saves.</strong></p>
 <button id="backup-saved" disabled>Back up saved data</button>
 <p>1. Select <strong>syndrm-update.bin</strong> from syndrm-firmware/build/smk. Raw applications and .fwsc files are rejected.</p>
 <input id="file" type="file" accept=".bin" disabled>
@@ -17,7 +17,7 @@
 <h2>After installing: restore SynDRM saved data</h2>
 <p>With SynDRM running, choose a SynDRM backup file made by this page. It replaces <strong>all</strong> SynDRM user patches and settings on the keyboard. Backups from other firmwares are refused, and the keyboard checks every sector before and after writing it. Sound pauses while it writes; keep USB connected until it finishes. A backup can also move your patches to another SMK-37.</p>
 <input id="restore-file" type="file" accept=".bin" disabled>
-<p><label><input id="restore-confirm" type="checkbox" disabled>Replace all SynDRM user patches and settings on the keyboard with this backup.</label></p>
+<p><label><input id="restore-confirm" type="checkbox" disabled>Replace all SynDRM user patches and settings. Complete backups also replace every user audio slot and clear slots empty in the backup. Older patch-only files leave audio unchanged.</label></p>
 <button id="restore-saved" disabled>Restore to keyboard</button>
 <details><summary>Other options</summary>
 <p><strong>Choose the output manually</strong> if several SMK outputs are listed, then press Start device updater again.</p>
@@ -25,4 +25,4 @@
 <p><strong>Check the running firmware without stopping sound</strong> (diagnostic). Some Windows PCs never deliver the running firmware's reply after a power-on; that does not affect the device updater.</p>
 <button id="check" disabled>Connect and check</button>
 </details>
-<pre id="status" role="status">Loading generated release metadata…</pre><p><a href="./">Simulator</a></p><script type="module" src="update.js?v=shared1"></script></html>
+<pre id="status" role="status">Loading generated release metadata…</pre><p><a href="./">Simulator</a></p><script type="module" src="update.js?v=complete1"></script></html>

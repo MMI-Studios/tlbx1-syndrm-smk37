@@ -108,7 +108,7 @@ def main():
         m = re.search(r'^([0-9a-f]+) .*\s'+re.escape(name)+r'$',symbols,re.M)
         if not m: raise RuntimeError('Missing symbol '+name)
         return int(m[1],16)
-    for name in ['fe_render','fm1_core1_main','gr_process','gr_spawn','g8_process','vf_fx_process','af_render_q15','smk37_audio_irq','smk37_scanner_irq','smk37_usb_body']:
+    for name in ['fe_render',*(['fm1_core1_main'] if DUAL_CORE == '1' else []),'gr_process','gr_spawn','g8_process','vf_fx_process','af_render_q15','smk37_audio_irq','smk37_scanner_irq','smk37_usb_body']:
         if not sym('_dsp_start') <= sym(name) < sym('_dsp_end'):
             raise RuntimeError('Hot path outside SRAM: '+name)
     from smk_storage_audit import audit_ram

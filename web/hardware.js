@@ -13,7 +13,7 @@ export function createHardwarePanel(host,send){
  function command(kind,id,value,physicalName){if(!enabled)return;if(splashing&&(kind==='button'||kind==='pad')&&value)splashEnd?.();if(kind==='button'){
   send(['button',id,value,now()]);
  }if(kind==='pad')send(['pad',id,value,now()]);if(kind==='key')send(['key',id,value]);if(kind==='sustain')send(['sustain',value?1:0]);}
- function release(owner){const v=owners.get(owner);if(!v)return;owners.delete(owner);let n=counts.get(v.key)-1;if(n)counts.set(v.key,n);else{counts.delete(v.key);command(v.kind,v.id,0);}v.button.setAttribute('aria-pressed',String(n>0));}
+ function release(owner){const v=owners.get(owner);if(!v)return;owners.delete(owner);let n=counts.get(v.key)-1;if(n)counts.set(v.key,n);else{counts.delete(v.key);command(v.kind,v.id,0);}v.button.setAttribute('aria-pressed',String([...owners.values()].some(item=>item.button===v.button)));}
  function press(owner,kind,id,velocity,b){if(!enabled||owners.has(owner))return;const key=kind+':'+id,n=counts.get(key)||0;counts.set(key,n+1);owners.set(owner,{key,kind,id,button:b});if(!n)command(kind,id,velocity,b.textContent);b.setAttribute('aria-pressed','true');}
  function wire(b,kind,id,velocity=1){
   b.type='button';b.setAttribute('aria-pressed','false');b.dataset.kind=kind;b.dataset.id=id;
